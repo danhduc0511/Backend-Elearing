@@ -1,0 +1,16 @@
+services:
+  database:
+    image: postgres:17
+    container_name: elearning
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: duc2005
+      POSTGRES_PASSWORD: 2005
+      POSTGRES_DB: elearning_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data/
+
+volumes:
+  postgres_data:
+
