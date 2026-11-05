@@ -10,4 +10,5 @@ public interface UserService {
     UserResponse updateUser(Long id, UpdateUserRequest request);
     Page<UserResponse> getAllUser(int page, int size, String sortBy, String direction);
     UserResponse getUserById(Long id);
+    UserResponse deleteUser(Long id);
 }

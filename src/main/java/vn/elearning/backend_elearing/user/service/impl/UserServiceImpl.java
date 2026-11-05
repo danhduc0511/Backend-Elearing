@@ -1,7 +1,10 @@
 package vn.elearning.backend_elearing.user.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.elearning.backend_elearing.comon.exception.AppException;
@@ -14,11 +17,14 @@ import vn.elearning.backend_elearing.user.enums.UserStatus;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 import vn.elearning.backend_elearing.user.service.UserService;
 
-import java.util.Objects;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
+    private static final Set<String> SORT_FIELDS =
+            Set.of("id", "birthDate", "createdAt", "status");
+
     private final UserRepository userRepository;
 
     @Transactional
@@ -28,7 +34,7 @@ public class UserServiceImpl implements UserService {
             throw new AppException(ErrorCode.USER_EXSITED);
         }
         //Tạo user
-        User user =User.builder()
+        User user = User.builder()
                 .email(request.email())
                 .password(request.password())
                 .fullName(request.fullName())
@@ -42,7 +48,8 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserResponse updateUser(Long id, UpdateUserRequest request) {
-        User user = userRepository.findUserByEmail(request.email());
+        User user = userRepository.findUserByEmail(request.email())
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         if (request.email() != null) {
             if (userRepository.existsByEmail(request.email())) {
                 throw new AppException(ErrorCode.USER_EXSITED);
@@ -65,8 +72,40 @@ public class UserServiceImpl implements UserService {
         return toUserResponse(newUser);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Page<UserResponse> getAllUser(int page, int size, String sortBy, String direction) {
+        if (size <= 0 || !SORT_FIELDS.contains(sortBy)) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+        Sort sort = direction.equalsIgnoreCase("asc")
+                ? Sort.by(sortBy).ascending()
+                : Sort.by(sortBy).descending();
+        int pageNumber = Math.max(page - 1, 0);
+        Pageable pageable = PageRequest.of(pageNumber, size, sort);
+        return userRepository.findAll(pageable).map(this::toUserResponse);
+    }
 
+    @Override
+    @Transactional(readOnly = true)
+    public UserResponse getUserById(Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        return toUserResponse(user);
+    }
 
+    @Override
+    @Transactional
+    public UserResponse deleteUser(Long id) {
+        User user = userRepository.findUserById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        if (user.getStatus() == UserStatus.INACTIVE) {
+            throw new AppException(ErrorCode.USER_NOT_FOUND);
+        }
+        user.setStatus(UserStatus.INACTIVE);
+        userRepository.save(user);
+        return toUserResponse(user);
+    }
 
     private UserResponse toUserResponse(User user){
         return UserResponse.builder()

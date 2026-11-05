@@ -5,10 +5,14 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.stereotype.Repository;
 import vn.elearning.backend_elearing.user.entity.User;
 
+import java.util.Optional;
+
 
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
 
-    User findUserByEmail(String email);
+    Optional<User> findUserByEmail(String email);
+
+    Optional<User> findUserById(Long id);
 }
