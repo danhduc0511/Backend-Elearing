@@ -1,12 +1,11 @@
-package vn.elearning.backend_elearing.auth.entity;
+package vn.elearning.backend_elearing.user.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import vn.elearning.backend_elearing.auth.enums.UserRole;
-import vn.elearning.backend_elearing.auth.enums.UserStatus;
+import lombok.*;
+import org.hibernate.annotations.ColumnDefault;
+import vn.elearning.backend_elearing.comon.entity.BaseEntity;
+import vn.elearning.backend_elearing.user.enums.UserRole;
+import vn.elearning.backend_elearing.user.enums.UserStatus;
 
 import java.time.LocalDate;
 
@@ -16,7 +15,8 @@ import java.time.LocalDate;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class User {
+@Builder
+public class User extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false, updatable = false)
@@ -31,9 +31,13 @@ public class User {
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
+    @Column(name = "bio", length = 255 , columnDefinition = "TEXT")
+    private String bio;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
-    private UserStatus status;
+    @Builder.Default
+    private UserStatus status= UserStatus.ACTIVE;
 
     @Column(name = "avatar_url", length = 2048)
     private String avatarUrl;
@@ -46,5 +50,6 @@ public class User {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 20)
-    private UserRole role;
+    @Builder.Default
+    private UserRole role= UserRole.STUDENT;
 }
