@@ -1,0 +1,25 @@
+package vn.elearning.backend_elearing.user.dto.request;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+import java.time.LocalDate;
+
+public record CreateUserRequest(
+        @NotBlank(message = "Email is required")
+        @Email(message = "Email must be valid")
+        @Size(max = 254, message = "Email must not exceed 254 characters")
+        String email,
+
+        @NotBlank(message = "Password is required")
+        String password,
+
+        @NotBlank(message = "Full name is required")
+        @Size(max = 100, message = "Full name must not exceed 100 characters")
+        String fullName,
+
+        LocalDate birthDate,
+        String bio,
+        String phoneNumber
+) {}
