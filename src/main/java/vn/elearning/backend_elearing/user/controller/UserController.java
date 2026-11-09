@@ -1,5 +1,7 @@
 package vn.elearning.backend_elearing.user.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
@@ -22,15 +24,18 @@ import vn.elearning.backend_elearing.user.service.UserService;
 @RestController
 @RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
+@Tag(name = "User", description = "User creation, retrieval, updates and soft deletion")
 public class UserController {
     private final UserService userService;
 
     @PostMapping("/create")
+    @Operation(summary = "Create a new user")
     public ApiResponse<UserResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
         return ApiResponse.success(userService.createUser(request));
     }
 
     @GetMapping
+    @Operation(summary = "Get a paginated list of users")
     public ApiResponse<Page<UserResponse>> getAllUser(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -40,18 +45,24 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<UserResponse> getUserById(@PathVariable @Positive(message = "ID phải là số nguyên dương") Long id) {
+    @Operation(summary = "Get user by ID")
+    public ApiResponse<UserResponse> getUserById(
+            @PathVariable @Positive(message = "ID phải là số nguyên dương") Long id) {
         return ApiResponse.success(userService.getUserById(id));
     }
 
     @PutMapping("/{id}")
-    public ApiResponse<UserResponse> updateUser(@PathVariable @Positive Long id,
-                                                @Valid @RequestBody UpdateUserRequest request) {
+    @Operation(summary = "Update user information")
+    public ApiResponse<UserResponse> updateUser(
+            @PathVariable @Positive Long id,
+            @Valid @RequestBody UpdateUserRequest request) {
         return ApiResponse.success(userService.updateUser(id, request));
     }
 
     @DeleteMapping("/{id}")
-    public ApiResponse<UserResponse> deleteUser(@PathVariable @Positive(message = "ID phải là số nguyên dương") Long id) {
+    @Operation(summary = "Soft delete a user")
+    public ApiResponse<UserResponse> deleteUser(
+            @PathVariable @Positive(message = "ID phải là số nguyên dương") Long id) {
         return ApiResponse.success(userService.deleteUser(id));
     }
 }
