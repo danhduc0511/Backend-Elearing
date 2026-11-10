@@ -24,7 +24,7 @@ import vn.elearning.backend_elearing.user.service.UserService;
 @RestController
 @RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
-@Tag(name = "User", description = "User creation, retrieval, updates and soft deletion")
+@Tag(name = "User", description = "User creation, retrieval, updates agnd soft deletion")
 public class UserController {
     private final UserService userService;
 

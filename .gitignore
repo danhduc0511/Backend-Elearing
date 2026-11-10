@@ -35,3 +35,4 @@ build/
 
 ### Aplication
 .env
+docs/agent.md
