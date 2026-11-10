@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.elearning.backend_elearing.comon.exception.AppException;
@@ -22,6 +23,7 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
+    private final PasswordEncoder passwordEncoder;
     private static final Set<String> SORT_FIELDS =
             Set.of("id", "birthDate", "createdAt", "status");
 
@@ -36,7 +38,7 @@ public class UserServiceImpl implements UserService {
         //Tạo user
         User user = User.builder()
                 .email(request.email())
-                .password(request.password())
+                .password(passwordEncoder.encode(request.password()))
                 .fullName(request.fullName())
                 .birthDate(request.birthDate())
                 .phoneNumber(request.phoneNumber())
