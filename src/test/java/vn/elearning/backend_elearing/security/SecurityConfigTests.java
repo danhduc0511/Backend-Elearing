@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletContext;
@@ -23,6 +24,7 @@ import vn.elearning.backend_elearing.user.enums.UserStatus;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 import vn.elearning.backend_elearing.user.service.impl.UserDetailServiceImpl;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -49,6 +51,8 @@ class SecurityConfigTests {
     void setUp() {
         context = new AnnotationConfigWebApplicationContext();
         context.setServletContext(new MockServletContext());
+        context.getEnvironment().getPropertySources().addFirst(new MapPropertySource(
+                "testJwt", Map.of("jwt.secret", "test-only-secret-".repeat(4))));
         context.register(SecurityConfig.class, UserDetailServiceImpl.class, RepositoryConfiguration.class);
         context.refresh();
 
@@ -108,10 +112,27 @@ class SecurityConfigTests {
     }
 
     @Test
-    void permitsOnlyExactPublicPathAndRejectsAnonymousUserRequestsWithoutSessions() throws Exception {
+    void permitsApiV1AndPublicDocsWhileProtectingOtherPathsWithoutSessions() throws Exception {
         assertRequest("GET", "/api/v1/", true);
-        assertRequest("GET", "/api/v1/users", false);
-        assertRequest("POST", "/api/v1/users/create", false);
+        assertRequest("GET", "/swagger-ui.html", true);
+        assertRequest("GET", "/swagger-ui/index.html", true);
+        assertRequest("GET", "/swagger-ui/swagger-ui.css", true);
+        assertRequest("GET", "/api-docs", true);
+        assertRequest("GET", "/api-docs/swagger-config", true);
+        assertRequest("GET", "/api-docs-private", false);
+        assertRequest("POST", "/api/v1/auth/login", true);
+        assertRequest("GET", "/api/v1/auth/login", true);
+        assertRequest("POST", "/api/v1/auth/register", true);
+        assertRequest("GET", "/api/v1/users", true);
+        assertRequest("POST", "/api/v1/users/create", true);
+        assertRequest("POST", "/api/v1/files/upload/image", true);
+        assertRequest("POST", "/api/v1/files/upload/video", true);
+        assertRequest("GET", "/api/v1/files/upload/image", true);
+        assertRequest("GET", "/api/v1/files/upload/video", true);
+        assertRequest("POST", "/api/v1/files/upload/other", true);
+        assertRequest("POST", "/api/v1/auth/logout", true);
+        assertRequest("POST", "/api/v1/auth/change-password", true);
+        assertRequest("GET", "/api/v2/users", false);
     }
 
     private Authentication authenticate(String email, String password) {
@@ -132,7 +153,7 @@ class SecurityConfigTests {
             assertEquals(200, response.getStatus());
         } else {
             assertFalse(reachedApplication.get());
-            assertEquals(403, response.getStatus());
+            assertEquals(401, response.getStatus());
         }
         assertNull(request.getSession(false));
     }

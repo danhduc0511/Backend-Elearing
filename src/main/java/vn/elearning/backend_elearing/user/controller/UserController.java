@@ -5,7 +5,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.elearning.backend_elearing.comon.dto.ApiResponse;
+import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.user.dto.request.CreateUserRequest;
 import vn.elearning.backend_elearing.user.dto.request.UpdateUserRequest;
 import vn.elearning.backend_elearing.user.dto.response.UserResponse;
@@ -36,7 +36,7 @@ public class UserController {
 
     @GetMapping
     @Operation(summary = "Get a paginated list of users")
-    public ApiResponse<Page<UserResponse>> getAllUser(
+    public ApiResponse<PageResponse<UserResponse>> getAllUser(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
