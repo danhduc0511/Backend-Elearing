@@ -3,6 +3,7 @@ package vn.elearning.backend_elearing.security;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -34,7 +35,16 @@ public class SecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
+                                .requestMatchers(
+                                        "/swagger-ui.html", "/swagger-ui/**",
+                                        "/api-docs", "/api-docs/**"
+                                ).permitAll()
                                 .requestMatchers("/api/v1/").permitAll()
+                                .requestMatchers(
+                                        HttpMethod.POST,
+                                        "/api/v1/files/upload/image",
+                                        "/api/v1/files/upload/video"
+                                ).permitAll()
                                 .anyRequest().authenticated()
                         )
                 .sessionManagement(session ->

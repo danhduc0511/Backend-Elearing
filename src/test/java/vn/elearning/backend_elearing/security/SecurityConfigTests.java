@@ -108,10 +108,21 @@ class SecurityConfigTests {
     }
 
     @Test
-    void permitsOnlyExactPublicPathAndRejectsAnonymousUserRequestsWithoutSessions() throws Exception {
+    void permitsPublicPathsAndRejectsAnonymousApiRequestsWithoutSessions() throws Exception {
         assertRequest("GET", "/api/v1/", true);
+        assertRequest("GET", "/swagger-ui.html", true);
+        assertRequest("GET", "/swagger-ui/index.html", true);
+        assertRequest("GET", "/swagger-ui/swagger-ui.css", true);
+        assertRequest("GET", "/api-docs", true);
+        assertRequest("GET", "/api-docs/swagger-config", true);
+        assertRequest("GET", "/api-docs-private", false);
         assertRequest("GET", "/api/v1/users", false);
         assertRequest("POST", "/api/v1/users/create", false);
+        assertRequest("POST", "/api/v1/files/upload/image", true);
+        assertRequest("POST", "/api/v1/files/upload/video", true);
+        assertRequest("GET", "/api/v1/files/upload/image", false);
+        assertRequest("GET", "/api/v1/files/upload/video", false);
+        assertRequest("POST", "/api/v1/files/upload/other", false);
     }
 
     private Authentication authenticate(String email, String password) {
