@@ -8,6 +8,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.user.dto.request.CreateUserRequest;
@@ -76,7 +77,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<UserResponse> getAllUser(int page, int size, String sortBy, String direction) {
+    public PageResponse<UserResponse> getAllUser(int page, int size, String sortBy, String direction) {
         if (size <= 0 || !SORT_FIELDS.contains(sortBy)) {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
@@ -85,7 +86,14 @@ public class UserServiceImpl implements UserService {
                 : Sort.by(sortBy).descending();
         int pageNumber = Math.max(page - 1, 0);
         Pageable pageable = PageRequest.of(pageNumber, size, sort);
-        return userRepository.findAll(pageable).map(this::toUserResponse);
+        Page<UserResponse> users = userRepository.findAll(pageable).map(this::toUserResponse);
+        return new PageResponse<>(
+                users.getContent(),
+                users.getNumber() + 1,
+                users.getSize(),
+                users.getTotalElements(),
+                users.getTotalPages()
+        );
     }
 
     @Override
