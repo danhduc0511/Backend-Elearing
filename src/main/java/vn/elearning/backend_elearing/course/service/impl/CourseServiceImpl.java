@@ -1,13 +1,20 @@
 package vn.elearning.backend_elearing.course.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.hibernate.exception.ConstraintViolationException;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.dto.request.CreateCourseRequest;
+import vn.elearning.backend_elearing.course.dto.request.UpdateCourseRequest;
+import vn.elearning.backend_elearing.course.dto.response.ChapterDetailResponse;
+import vn.elearning.backend_elearing.course.dto.response.ChapterResponse;
+import vn.elearning.backend_elearing.course.dto.response.CourseDetailResponse;
 import vn.elearning.backend_elearing.course.dto.response.CreateCourseResponse;
 import vn.elearning.backend_elearing.course.entity.Category;
 import vn.elearning.backend_elearing.course.entity.Course;
@@ -21,13 +28,17 @@ import vn.elearning.backend_elearing.user.enums.UserStatus;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
 import java.text.Normalizer;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class CourseServiceImpl implements CourseService {
     private static final int MAX_SLUG_PREFIX_LENGTH = 222;
+    private static final Set<String> SORT_FIELDS = Set.of("id", "title", "price", "createdAt");
 
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
@@ -35,17 +46,19 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     @Transactional
-    public CreateCourseResponse createCourse(CreateCourseRequest request, String actorEmail) {
-        User teacher = requireActiveTeacher(actorEmail);
+    public CreateCourseResponse createCourse(CreateCourseRequest request, Long userId) {
+        User teacher = userRepository.findById(userId).
+                orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         Category category = categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
 
+        String title = request.title().strip();
         Course course = Course.builder()
-                .title(request.title().strip())
-                .slug(generateSlug(request.title()))
+                .title(title)
+                .slug(generateSlug(title))
                 .description(request.description())
                 .price(request.price())
-                .durationHours("0")
+                .durationHours(0)
                 .courseLevel(request.courseLevel())
                 .courseType(request.courseType())
                 .courseStaus(CourseStaus.DRAFT)
@@ -54,30 +67,111 @@ public class CourseServiceImpl implements CourseService {
                 .category(category)
                 .build();
 
-        try {
-            return toCreateCourseResponse(courseRepository.saveAndFlush(course));
-        } catch (DataIntegrityViolationException exception) {
-            for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-                if (cause instanceof ConstraintViolationException violation
-                        && "uk_courses_slug".equals(violation.getConstraintName())) {
-                    throw new AppException(ErrorCode.COURSE_SLUG_CONFLICT);
-                }
-            }
-            throw exception;
-        }
+        Course savedCourse = courseRepository.save(course);
+        return toResponse(savedCourse);
     }
 
-    private User requireActiveTeacher(String actorEmail) {
-        if (actorEmail == null || actorEmail.isBlank()) {
-            throw new AppException(ErrorCode.UNAUTHENTICATED);
-        }
-        User teacher = userRepository.findUserByEmail(actorEmail)
-                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
-        if (teacher.getStatus() != UserStatus.ACTIVE || teacher.getRole() != UserRole.TEACHER) {
+    @Override
+    @Transactional
+    public CourseDetailResponse updateCourse(Long courseId, UpdateCourseRequest request, Long userId) {
+
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        if (!course.getTeacher().getId().equals(userId)) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
-        return teacher;
+
+        if (request.categoryId() != null) {
+            Category category = categoryRepository.findById(request.categoryId())
+                    .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
+
+            course.setCategory(category);
+        }
+
+        if (request.title() != null) {
+            course.setTitle(request.title().strip());
+        }
+
+        if (request.description() != null) {
+            course.setDescription(request.description());
+        }
+
+        if (request.price() != null) {
+            course.setPrice(request.price());
+        }
+
+        if (request.courseLevel() != null) {
+            course.setCourseLevel(request.courseLevel());
+        }
+
+        if (request.courseType() != null) {
+            course.setCourseType(request.courseType());
+        }
+
+        if (request.thumbnailUrl() != null) {
+            course.setThumbnailUrl(request.thumbnailUrl());
+        }
+
+        Course savedCourse = courseRepository.save(course);
+        return toCourseDetailResponse(savedCourse);
     }
+
+    @Override
+    @Transactional
+    public String softDeleteCourse(Long courseId, Long userId) {
+
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        if (!course.getTeacher().getId().equals(userId)) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+
+        course.setCourseStaus(CourseStaus.UNPUBLISHED);
+        courseRepository.save(course);
+
+        return "Ẩn khóa học thành công";
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<CourseDetailResponse> getAllCourse(
+            int page, int size, String sortBy, String direction) {
+        if (page <= 0 || size <= 0
+                || sortBy == null || !SORT_FIELDS.contains(sortBy)
+                || (!"asc".equalsIgnoreCase(direction) && !"desc".equalsIgnoreCase(direction))) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
+        Sort sort = "asc".equalsIgnoreCase(direction)
+                ? Sort.by(sortBy).ascending()
+                : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page - 1, size, sort);
+
+        Page<CourseDetailResponse> courses = courseRepository
+                .findByCourseStaus(CourseStaus.PUBLISHED, pageable)
+                .map(this::toCourseDetailResponse);
+
+        return new PageResponse<>(
+                courses.getContent(),
+                courses.getNumber() + 1,
+                courses.getSize(),
+                courses.getTotalElements(),
+                courses.getTotalPages()
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CourseDetailResponse getCourseBySlug(String slug) {
+        Course course = courseRepository
+                .findBySlugAndCourseStaus(slug, CourseStaus.PUBLISHED)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        return toCourseDetailResponse(course);
+    }
+
 
     private String generateSlug(String title) {
         String prefix = Normalizer.normalize(title.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
@@ -85,23 +179,52 @@ public class CourseServiceImpl implements CourseService {
                 .replace('đ', 'd')
                 .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("^-+|-+$", "");
+
         if (prefix.isEmpty()) {
             prefix = "course";
         }
         if (prefix.length() > MAX_SLUG_PREFIX_LENGTH) {
             prefix = prefix.substring(0, MAX_SLUG_PREFIX_LENGTH).replaceAll("-+$", "");
         }
+
         return prefix + "-" + UUID.randomUUID().toString().replace("-", "");
     }
 
-    private CreateCourseResponse toCreateCourseResponse(Course course) {
-        return CreateCourseResponse.builder()
+    private CourseDetailResponse toCourseDetailResponse(Course course) {
+        List<ChapterResponse> chapters = (course.getChapters() !=null)
+                ?course.getChapters().stream()
+                .map( chapter -> ChapterResponse.builder()
+                        .id(chapter.getId())
+                        .chapterName(chapter.getChapterName())
+                        .description(chapter.getDescription())
+                        .orderIndex(chapter.getOrderIndex())
+                        .build())
+                .toList() : List.of();
+        return CourseDetailResponse.builder()
                 .id(course.getId())
                 .title(course.getTitle())
                 .slug(course.getSlug())
                 .description(course.getDescription())
                 .price(course.getPrice())
                 .durationHours(course.getDurationHours())
+                .courseLevel(course.getCourseLevel())
+                .courseType(course.getCourseType())
+                .thumbnailUrl(course.getThumbnailUrl())
+                .courseStaus(course.getCourseStaus())
+                .chapters(chapters)
+                .teacherId(course.getTeacher().getId())
+                .categoryId(course.getCategory().getId())
+                .build();
+    }
+
+    private CreateCourseResponse toResponse(Course course) {
+        return CreateCourseResponse.builder()
+                .id(course.getId())
+                .title(course.getTitle())
+                .slug(course.getSlug())
+                .description(course.getDescription())
+                .price(course.getPrice())
+                .durationHours(String.valueOf(course.getDurationHours()))
                 .courseLevel(course.getCourseLevel())
                 .courseType(course.getCourseType())
                 .thumbnailUrl(course.getThumbnailUrl())

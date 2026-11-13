@@ -52,7 +52,7 @@ public class JwtServiceImpl  implements JwtService {
             jwsObject.sign(new MACSigner(secretKey.getBytes(StandardCharsets.UTF_8)));
             return jwsObject.serialize();
         } catch (Exception e) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
+            throw new AppException(ErrorCode.TOKEN_GENERATION_FAILED);
         }
     }
 
@@ -75,7 +75,7 @@ public class JwtServiceImpl  implements JwtService {
             jwsObject.sign(new MACSigner(secretKey.getBytes(StandardCharsets.UTF_8)));
             return jwsObject.serialize();
         } catch (Exception e) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
+            throw new AppException(ErrorCode.TOKEN_GENERATION_FAILED);
         }
     }
 }

@@ -18,9 +18,15 @@ public enum ErrorCode {
     REFRESH_TOKEN_NOT_FOUND(1008, "Không tìm thấy refresh token", HttpStatus.NOT_FOUND),
     PASSWORD_NOT_MATCH(1009, "Mật khẩu cũ không chính xác", HttpStatus.BAD_REQUEST),
     SAME_OLD_PASSWORD(1010, "Mật khẩu mới không được trùng với mật khẩu cũ", HttpStatus.BAD_REQUEST),
+    TOKEN_GENERATION_FAILED(1011, "Không thể tạo token xác thực", HttpStatus.INTERNAL_SERVER_ERROR),
 
     CATEGORY_NOT_FOUND(2000, "Không tìm thấy danh mục", HttpStatus.NOT_FOUND),
     COURSE_SLUG_CONFLICT(2001, "Đường dẫn khóa học đã tồn tại, vui lòng thử lại", HttpStatus.CONFLICT),
+    COURSE_NOT_FOUND(2002, "Không tìm thấy khóa học", HttpStatus.NOT_FOUND),
+    CHAPTER_NOT_FOUND(2003, "Không tìm thấy chương học", HttpStatus.NOT_FOUND),
+    LESSON_NOT_FOUND(2004, "Không tìm thấy bài học", HttpStatus.NOT_FOUND),
+    COURSE_NOT_PUBLISHED(2005, "Khóa học chưa được xuất bản", HttpStatus.BAD_REQUEST),
+    ALREADY_ENROLLED(2006, "Bạn đã đăng ký khóa học này", HttpStatus.CONFLICT),
 
     FILE_EMPTY(4001, "Tệp tin tải lên không được để trống", HttpStatus.BAD_REQUEST),
     FILE_TOO_LARGE(4002, "Kích thước tệp vượt quá dung lượng cho phép (tối đa 5MB)", HttpStatus.BAD_REQUEST),

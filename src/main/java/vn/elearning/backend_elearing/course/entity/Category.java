@@ -2,13 +2,12 @@ package vn.elearning.backend_elearing.course.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.BatchSize;
+import vn.elearning.backend_elearing.course.enums.CategoryType;
 
 import java.util.List;
 
 @Entity
 @Table(name = "categories")
-@BatchSize(size = 50)
 @Getter
 @Setter
 @Builder
@@ -26,8 +25,11 @@ public class Category {
     @Column(name = "description", length = 255)
     private String description;
 
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    private CategoryType categoryType = CategoryType.COURSE;
+
     @OneToMany(mappedBy = "category", fetch = FetchType.LAZY,
             cascade = CascadeType.ALL, orphanRemoval = true)
-    @BatchSize(size = 50)
     private List<Course> courses;
 }

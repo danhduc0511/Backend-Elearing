@@ -6,7 +6,7 @@ import vn.elearning.backend_elearing.comon.entity.BaseEntity;
 import vn.elearning.backend_elearing.course.enums.LessonType;
 
 @Entity
-@Table(name = "lessions")
+@Table(name = "lessons")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -19,8 +19,8 @@ public class Lesson extends BaseEntity {
     @Column(name = "id", nullable = false, updatable = false)
     private Long id;
 
-    @Column(name = "title", nullable = false, length = 255)
-    private String title;
+    @Column(name = "lesson_name", nullable = false, length = 255)
+    private String lessonName;
 
     @Column(name = "description", length = 255)
     private String description;
@@ -30,14 +30,21 @@ public class Lesson extends BaseEntity {
 
     @Builder.Default
     @Enumerated(EnumType.STRING)
-    @Column(name = "lession_type", nullable = false, length = 20)
-    private LessonType lessionType = LessonType.VIDEO;
+    @Column(name = "lesson_type", nullable = false, length = 20)
+    private LessonType lessonType = LessonType.VIDEO;
 
-    @Column(name = "video_url", length = 2048)
-    private String videoUrl;
+    @Column(name = "video_key", length = 2048)
+    private String videoKey;
+
+    @Column(name = "duration_seconds")
+    @Builder.Default
+    private Integer durationSeconds = 0;
 
     @Column(name = "markdown_content", columnDefinition = "TEXT")
     private String markdownContent;
+
+    @Builder.Default
+    private Boolean isFree = false;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "chapter_id", nullable = false)

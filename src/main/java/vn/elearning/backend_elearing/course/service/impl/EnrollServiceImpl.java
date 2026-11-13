@@ -1,0 +1,85 @@
+package vn.elearning.backend_elearing.course.service.impl;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.elearning.backend_elearing.comon.exception.AppException;
+import vn.elearning.backend_elearing.comon.exception.ErrorCode;
+import vn.elearning.backend_elearing.course.dto.request.EnrollCourseRequest;
+import vn.elearning.backend_elearing.course.dto.response.EnrollmentResponse;
+import vn.elearning.backend_elearing.course.entity.Enrollment;
+import vn.elearning.backend_elearing.course.entity.Course;
+import vn.elearning.backend_elearing.course.enums.CourseStaus;
+import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
+import vn.elearning.backend_elearing.course.repository.CourseRepository;
+import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
+import vn.elearning.backend_elearing.course.service.EnrollService;
+import vn.elearning.backend_elearing.user.entity.User;
+import vn.elearning.backend_elearing.user.repository.UserRepository;
+
+import java.util.List;
+
+
+@Service
+@RequiredArgsConstructor
+public class EnrollServiceImpl implements EnrollService {
+    private final EnrollmentRepository enrollmentRepository;
+    private final UserRepository userRepository;
+    private final CourseRepository courseRepository;
+
+    @Override
+    @Transactional
+    public EnrollmentResponse enrollCourse(Long userId, EnrollCourseRequest request) {
+        //1.Kiểm tra thông tin người dùng
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        //2.Kiểm tra thông tin khóa học
+        Course course = courseRepository.findById(request.courseId())
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        //3.Khóa học phải ở trạng thái PUBLISH mới được đăng ký
+        if (course.getCourseStaus() != CourseStaus.PUBLISHED) {
+            throw new AppException(ErrorCode.COURSE_NOT_PUBLISHED);
+        }
+
+        //4.Kiểm tra đã mua khóa này chưa
+        if (enrollmentRepository.existsByUserIdAndCourseId(userId, course.getId())) {
+            throw new AppException(ErrorCode.ALREADY_ENROLLED);
+        }
+
+        //5.Tạo enrollment
+        Enrollment enrollment = Enrollment.builder()
+                .userId(user)
+                .courseId(course)
+                .pricePaid(course.getPrice())
+                .status(EnrollmentStatus.ACTIVE)
+                .build();
+        Enrollment savedEnrollment = enrollmentRepository.save(enrollment);
+
+        //6.Chuyển sang DTO
+        return toEnrollmentResponse(savedEnrollment);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EnrollmentResponse> getMyEnrollments(Long userId) {
+        List<Enrollment> enrollments = enrollmentRepository.findAllByUserId_IdOrderByCreatedAtDesc(userId);
+        return enrollments.stream()
+                .map(this::toEnrollmentResponse)
+                .toList();
+    }
+
+    private EnrollmentResponse toEnrollmentResponse(Enrollment enrollment) {
+        return EnrollmentResponse.builder()
+                .id(enrollment.getId())
+                .userId(enrollment.getUserId().getId())
+                .userEmail(enrollment.getUserId().getEmail())
+                .courseId(enrollment.getCourseId().getId())
+                .courseTitle(enrollment.getCourseId().getTitle())
+                .pricePaid(enrollment.getPricePaid())
+                .status(enrollment.getStatus())
+                .enrolledAt(enrollment.getCreatedAt())
+                .build();
+    }
+}

@@ -1,10 +1,10 @@
 package vn.elearning.backend_elearing.course.service;
 
 
+import vn.elearning.backend_elearing.course.dto.request.CreateCategoryRequest;
+import vn.elearning.backend_elearing.course.dto.response.CategoryResponse;
+
 public interface CategoryService {
     //Create category
-
-    //Get Category
-    //Update Category
-    //Delete Category
+    CategoryResponse createCategory(CreateCategoryRequest request);
 }

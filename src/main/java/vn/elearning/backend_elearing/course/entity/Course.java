@@ -2,7 +2,6 @@ package vn.elearning.backend_elearing.course.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.BatchSize;
 import vn.elearning.backend_elearing.comon.entity.BaseEntity;
 import vn.elearning.backend_elearing.course.enums.CourseLevel;
 import vn.elearning.backend_elearing.course.enums.CourseStaus;
@@ -10,12 +9,13 @@ import vn.elearning.backend_elearing.course.enums.CourseType;
 import vn.elearning.backend_elearing.user.entity.User;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "courses", uniqueConstraints = {
         @UniqueConstraint(name = "uk_courses_slug", columnNames = "slug")
 })
-@BatchSize(size = 50)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -40,7 +40,7 @@ public class Course extends BaseEntity {
     private BigDecimal price;
 
     @Column(name = "duration_hours")
-    private String durationHours;
+    private int  durationHours;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "course_level", nullable = false, length = 20)
@@ -64,4 +64,9 @@ public class Course extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
+
+    @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
+    @Builder.Default
+    private List<Chapter> chapters = new ArrayList<>();
 }

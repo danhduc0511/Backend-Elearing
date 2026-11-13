@@ -2,12 +2,10 @@ package vn.elearning.backend_elearing.course.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.BatchSize;
 import vn.elearning.backend_elearing.comon.entity.BaseEntity;
 
 @Entity
 @Table(name = "chapters")
-@BatchSize(size = 50)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -19,8 +17,8 @@ public class Chapter extends BaseEntity {
     @Column(name = "id", nullable = false, updatable = false)
     private Long id;
 
-    @Column(name = "title", nullable = false, length = 255)
-    private String title;
+    @Column(name = "chapter_name", nullable = false, length = 255)
+    private String chapterName;
 
     @Column(name = "description", length = 255)
     private String description;

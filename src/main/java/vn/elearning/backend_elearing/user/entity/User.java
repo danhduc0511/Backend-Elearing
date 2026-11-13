@@ -2,7 +2,6 @@ package vn.elearning.backend_elearing.user.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.BatchSize;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -16,7 +15,6 @@ import java.util.List;
 
 @Entity
 @Table(name = "users")
-@BatchSize(size = 50)
 @Getter
 @Setter
 @NoArgsConstructor
