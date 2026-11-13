@@ -27,10 +27,14 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import vn.elearning.backend_elearing.auth.enums.TokenType;
 
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @Configuration
 @EnableMethodSecurity
@@ -49,6 +53,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception{
         http
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                                 .requestMatchers(
@@ -56,12 +61,12 @@ public class SecurityConfig {
                                         "/api-docs", "/api-docs/**"
                                 ).permitAll()
                                 .requestMatchers("/api/v1/**").permitAll()
-                                .requestMatchers(
-                                        HttpMethod.POST,
-                                        "/api/v1/auth/login",
-                                        "/api/v1/files/upload/image",
-                                        "/api/v1/files/upload/video"
-                                ).permitAll()
+//                                .requestMatchers(
+//                                        HttpMethod.POST,
+//                                        "/api/v1/auth/login",
+//                                        "/api/v1/files/upload/image",
+//                                        "/api/v1/files/upload/video"
+//                                ).permitAll()
                                 .anyRequest().authenticated()
                         )
                 .oauth2ResourceServer(oauth2 ->
@@ -70,6 +75,36 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         return http.build();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+        // Các origin frontend được phép truy cập API từ trình duyệt.
+        configuration.setAllowedOrigins(List.of(
+                "http://localhost:3000",
+                "http://localhost:5173",
+                "https://elearning.vn"
+        ));
+        // Các phương thức HTTP được phép dùng trong yêu cầu cross-origin.
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
+        // Các header frontend được phép gửi, gồm Authorization để mang Bearer token.
+        configuration.setAllowedHeaders(List.of(
+                "Authorization",
+                "Content-Type",
+                "Accept",
+                "X-Requested-With",
+                "Origin"
+        ));
+        // Cho phép yêu cầu kèm credentials như cookie phiên đăng nhập.
+        configuration.setAllowCredentials(true);
+        // Cache kết quả preflight tối đa 1 giờ (đơn vị: giây).
+        configuration.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        // Áp dụng cấu hình CORS cho mọi đường dẫn API.
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
     }
 
     @Bean
