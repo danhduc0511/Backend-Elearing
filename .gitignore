@@ -36,3 +36,4 @@ build/
 ### Aplication
 .env
 docs/agent.md
+/docs/agentcommon.md
