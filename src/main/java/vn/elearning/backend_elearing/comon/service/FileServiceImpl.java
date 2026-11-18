@@ -21,8 +21,11 @@ public class FileServiceImpl implements FileService {
     private static final String DEFAULT_FOLDER_VIDEO = "elearing/videos";
     private static final String DEFAULT_FOLDER_IMAGE = "elearing/images";
     private static final List<String> ALLOWED_FILE_TYPES = Arrays.asList(
-            "image/jpg", "image/webp", "image/jpeg",
-            "video/mp4", "video/quicktime", "video/webm"
+            "image/jpg", "image/webp", "image/jpeg", "image/png",
+            "video/mp4", "video/quicktime", "video/webm",
+            "application/pdf", "application/msword", "application/vnd.ms-powerpoint",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
     );
 
     private final Cloudinary cloudinary;
