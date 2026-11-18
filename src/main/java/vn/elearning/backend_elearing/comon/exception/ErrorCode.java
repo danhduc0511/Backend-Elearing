@@ -28,6 +28,10 @@ public enum ErrorCode {
     COURSE_NOT_PUBLISHED(2005, "Khóa học chưa được xuất bản", HttpStatus.BAD_REQUEST),
     ALREADY_ENROLLED(2006, "Bạn đã đăng ký khóa học này", HttpStatus.CONFLICT),
 
+    HASHTAG_ALREADY_EXISTS(3000, "Hashtag đã tồn tại", HttpStatus.CONFLICT),
+    POST_NOT_FOUND(3001, "Không tìm thấy bài viết", HttpStatus.NOT_FOUND),
+    COMMENT_NOT_FOUND(3002, "Không tìm thấy bình luận ", HttpStatus.NOT_FOUND),
+
     FILE_EMPTY(4001, "Tệp tin tải lên không được để trống", HttpStatus.BAD_REQUEST),
     FILE_TOO_LARGE(4002, "Kích thước tệp vượt quá dung lượng cho phép (tối đa 5MB)", HttpStatus.BAD_REQUEST),
     INVALID_FILE_FORMAT(4003, "Định dạng file không hợp lệ (chỉ hỗ trợ JPG, JPEG, PNG, WEBP,MP4, QUICKTIME)", HttpStatus.BAD_REQUEST),
