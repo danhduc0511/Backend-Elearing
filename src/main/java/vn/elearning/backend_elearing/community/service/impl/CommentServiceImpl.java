@@ -71,7 +71,7 @@ public class CommentServiceImpl implements CommentService {
 
     @Transactional(readOnly = true)
     public List<CommentResponse> getCommentsByPostId(Long id){
-        List<Comment> comments = commentRepository.findAllByPost_id(id);
+        List<Comment> comments = commentRepository.findAllByPost_Id(id);
         return  comments.stream().map(this::toCommentResponse)
                 .collect(Collectors.toList());
     }
