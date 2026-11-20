@@ -35,9 +35,6 @@ public class Post extends BaseEntity {
     @Column(name = "link_url", columnDefinition = "TEXT")
     private String linkUrl;
 
-    @Column(name = "url_file", columnDefinition = "TEXT")
-    private String fileUrl;
-
     @Column(name = "is_pinned", nullable = false)
     @Builder.Default
     private Boolean isPinned = false;
