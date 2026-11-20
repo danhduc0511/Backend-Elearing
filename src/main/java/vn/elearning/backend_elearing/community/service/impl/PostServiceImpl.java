@@ -1,7 +1,6 @@
 package vn.elearning.backend_elearing.community.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.crossstore.ChangeSetPersister;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -76,10 +75,12 @@ public class PostServiceImpl implements PostService {
                 : Sort.by(sortBy).descending();
         int pageNumber = Math.max(page - 1, 0);
         Pageable pageable = PageRequest.of(pageNumber, size, sort);
+        //1
+        List<Long> postIds = postRepository.findPostIdByCourseId(courseId);
+        //2
         Page<PostResponse> posts = postRepository
-                .findAllByCourses_Course_Id(courseId, pageable)
+                .findAllWithAssociationsByIdIn(postIds,pageable)
                 .map(this::toPostResponse);
-
         return PageResponse.<PostResponse>builder()
                 .content(posts.getContent())
                 .page(posts.getNumber() + 1)
@@ -114,20 +115,39 @@ public class PostServiceImpl implements PostService {
     public void deletePost(Long postId) {
         postRepository.deleteById(postId);
     }
+
+    @Override
     @Transactional(readOnly = true)
-    public List<PostResponse> getMyPosts(Long userId) {
-        List<Post> posts = postRepository.findAllByUserIdOrderByCreatedAtDesc(userId);
-        return posts.stream()
-                .map(this::toPostResponse)
-                .toList();
+    public PageResponse<PostResponse> getMyPosts(Long userId, int page, int size, String sortBy, String direction) {
+        return getPostsByUserId(userId, page, size, sortBy, direction);
     }
 
     @Transactional(readOnly = true)
-    public List<PostResponse> getPostsByUserId(Long userId) {
-        List<Post> posts = postRepository.findAllByUserIdOrderByCreatedAtDesc(userId);
-        return posts.stream()
-                .map(this::toPostResponse)
-                .toList();
+    public PageResponse<PostResponse> getPostsByUserId(Long userId, int page, int size, String sortBy, String direction) {
+        //Pageable
+        if (sortBy == null || !SORT_FIELDS.contains(sortBy)
+                || (!"asc".equalsIgnoreCase(direction) && !"desc".equalsIgnoreCase(direction))) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
+        Sort sort = direction.equalsIgnoreCase("asc")
+                ? Sort.by(sortBy).ascending()
+                : Sort.by(sortBy).descending();
+        int pageNumber = Math.max(page - 1, 0);
+        Pageable pageable = PageRequest.of(pageNumber, size, sort);
+
+        //1
+        List<Long> postIds = postRepository.findPostIdByUserId(userId);
+        Page<PostResponse> posts = postRepository.findAllWithAssociationsByIdIn(postIds, pageable)
+                .map(this::toPostResponse);
+
+        return  PageResponse.<PostResponse>builder()
+                .page(page)
+                .size(size)
+                .content(posts.getContent())
+                .totalElements(posts.getTotalElements())
+                .totalPages(posts.getTotalPages())
+                .build();
     }
 
     private PostResponse toPostResponse(Post post) {

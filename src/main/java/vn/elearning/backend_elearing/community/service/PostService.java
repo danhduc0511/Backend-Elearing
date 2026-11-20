@@ -5,8 +5,6 @@ import vn.elearning.backend_elearing.community.dto.request.UpdatePostRequest;
 import vn.elearning.backend_elearing.community.dto.response.PostResponse;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 
-import java.util.List;
-
 public interface PostService {
     PostResponse createPost(CreatePostRequest request, Long userId);
 
@@ -17,7 +15,7 @@ public interface PostService {
 
     void deletePost(Long postId);
 
-    List<PostResponse> getMyPosts(Long userId);
+    PageResponse<PostResponse> getMyPosts(Long userId, int page, int size, String sortBy, String direction);
 
-    List<PostResponse> getPostsByUserId(Long userId);
+    PageResponse<PostResponse> getPostsByUserId(Long userId, int page, int size, String sortBy, String direction);
 }

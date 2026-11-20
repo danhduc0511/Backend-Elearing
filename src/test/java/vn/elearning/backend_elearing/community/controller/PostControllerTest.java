@@ -142,25 +142,59 @@ class PostControllerTest {
 
     @Test
     void listsMyPostsUsingJwtSubject() throws Exception {
-        when(service.getMyPosts(42L)).thenReturn(List.of(postResponse()));
+        when(service.getMyPosts(42L, 1, 10, "createdAt", "desc"))
+                .thenReturn(new PageResponse<>(List.of(postResponse()), 1, 10, 1, 1));
 
         mockMvc.perform(get("/api/v1/posts/me").param("userId", "99"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].userId").value(42));
+                .andExpect(jsonPath("$.data.content[0].userId").value(42))
+                .andExpect(jsonPath("$.data.page").value(1))
+                .andExpect(jsonPath("$.data.size").value(10));
 
-        verify(service).getMyPosts(42L);
+        verify(service).getMyPosts(42L, 1, 10, "createdAt", "desc");
+    }
+
+    @Test
+    void listsMyPostsWithRequestedPageAndSort() throws Exception {
+        when(service.getMyPosts(42L, 2, 5, "id", "asc"))
+                .thenReturn(new PageResponse<>(List.of(postResponse()), 2, 5, 6, 2));
+
+        mockMvc.perform(get("/api/v1/posts/me")
+                        .param("page", "2").param("size", "5")
+                        .param("sortBy", "id").param("direction", "asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].userId").value(42))
+                .andExpect(jsonPath("$.data.page").value(2))
+                .andExpect(jsonPath("$.data.totalPages").value(2));
+
+        verify(service).getMyPosts(42L, 2, 5, "id", "asc");
     }
 
     @Test
     void listsPostsByUserFromPath() throws Exception {
         SecurityContextHolder.clearContext();
-        when(service.getPostsByUserId(42L)).thenReturn(List.of(postResponse()));
+        when(service.getPostsByUserId(42L, 1, 10, "createdAt", "desc"))
+                .thenReturn(new PageResponse<>(List.of(postResponse()), 1, 10, 1, 1));
 
         mockMvc.perform(get("/api/v1/posts/users/42"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(11));
 
-        verify(service).getPostsByUserId(42L);
+        verify(service).getPostsByUserId(42L, 1, 10, "createdAt", "desc");
+    }
+
+    @Test
+    void listsPostsByUserWithRequestedPageAndSort() throws Exception {
+        when(service.getPostsByUserId(42L, 2, 5, "id", "asc"))
+                .thenReturn(new PageResponse<>(List.of(postResponse()), 2, 5, 6, 2));
+
+        mockMvc.perform(get("/api/v1/posts/users/42")
+                        .param("page", "2").param("size", "5")
+                        .param("sortBy", "id").param("direction", "asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].id").value(11));
+
+        verify(service).getPostsByUserId(42L, 2, 5, "id", "asc");
     }
 
     @Test

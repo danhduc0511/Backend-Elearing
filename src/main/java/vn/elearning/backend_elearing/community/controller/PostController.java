@@ -84,17 +84,26 @@ public class PostController {
 
     @GetMapping("/me")
     @Operation(summary = "Get posts of the authenticated user")
-    public ApiResponse<List<PostResponse>> getMyPosts(@AuthenticationPrincipal Jwt jwt) {
+    public ApiResponse<PageResponse<PostResponse>> getMyPosts(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "10") @Positive int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String direction) {
         return ApiResponse.success("Lấy danh sách bài viết của tôi thành công",
-                postService.getMyPosts(getUserId(jwt)));
+                postService.getMyPosts(getUserId(jwt), page, size, sortBy, direction));
     }
 
     @GetMapping("/users/{userId}")
     @Operation(summary = "Get posts by user")
     public ApiResponse<List<PostResponse>> getPostsByUserId(
-            @PathVariable("userId") @Positive Long userId) {
+            @PathVariable("userId") @Positive Long userId,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "10") @Positive int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String direction) {
         return ApiResponse.success("Lấy danh sách bài viết theo người dùng thành công",
-                postService.getPostsByUserId(userId));
+                postService.getPostsByUserId(userId, page, size, sortBy, direction).content());
     }
 
     private Long getUserId(Jwt jwt) {

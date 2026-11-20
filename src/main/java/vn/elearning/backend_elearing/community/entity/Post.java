@@ -7,8 +7,8 @@ import vn.elearning.backend_elearing.community.enums.PostType;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.user.entity.User;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "posts")
@@ -45,11 +45,11 @@ public class Post extends BaseEntity {
 
     @OneToMany(mappedBy = "post", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
-    private List<PostHashtag> postHashtags = new ArrayList<>();
+    private Set<PostHashtag> postHashtags = new LinkedHashSet<>();
 
     @OneToMany(mappedBy = "post", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
-    private List<PostCourse> courses = new ArrayList<>();
+    private Set<PostCourse> courses = new LinkedHashSet<>();
 
     public  void addHashtag(Hashtag hashtag) {
         this.postHashtags.add(PostHashtag.builder()
