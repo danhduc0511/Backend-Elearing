@@ -33,6 +33,10 @@ public class CommentServiceImpl implements CommentService {
 
     @Transactional
     public CommentResponse createComment(CreateCommentRequest request,Long userId) {
+        if (request.targetType() == null || request.targetId() == null) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
@@ -56,6 +60,15 @@ public class CommentServiceImpl implements CommentService {
         if(request.parentId() != null) {
             Comment parentComment = commentRepository.findById(request.parentId())
                     .orElseThrow(() -> new AppException(ErrorCode.COMMENT_NOT_FOUND));
+            boolean sameTarget = switch (request.targetType()) {
+                case POST -> parentComment.getPost() != null
+                        && request.targetId().equals(parentComment.getPost().getId());
+                case LESSON -> parentComment.getPost() == null && parentComment.getLesson() != null
+                        && request.targetId().equals(parentComment.getLesson().getId());
+            };
+            if (!sameTarget) {
+                throw new AppException(ErrorCode.INVALID_REQUEST);
+            }
             comment.setParent(parentComment);
         }
         Comment savedComment = commentRepository.save(comment);

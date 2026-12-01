@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
+import vn.elearning.backend_elearing.comon.service.FileService;
 import vn.elearning.backend_elearing.user.dto.request.CreateUserRequest;
 import vn.elearning.backend_elearing.user.dto.request.UpdateUserRequest;
 import vn.elearning.backend_elearing.user.dto.response.UserResponse;
@@ -29,6 +30,7 @@ public class UserServiceImpl implements UserService {
             Set.of("id", "birthDate", "createdAt", "status");
 
     private final UserRepository userRepository;
+    private final FileService fileService;
 
     @Transactional
     @Override
@@ -51,14 +53,20 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserResponse updateUser(Long id, UpdateUserRequest request) {
-        User user = userRepository.findUserByEmail(request.email())
+        // 1. Tìm user đang đăng nhập (id lấy từ JWT), chỉ cập nhật user ACTIVE
+        User user = userRepository.findById(id)
+                .filter(found -> found.getStatus() == UserStatus.ACTIVE)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-        if (request.email() != null) {
+
+        // 2. Đổi email: chỉ kiểm tra trùng khi khác email hiện tại
+        if (request.email() != null && !request.email().equals(user.getEmail())) {
             if (userRepository.existsByEmail(request.email())) {
                 throw new AppException(ErrorCode.USER_EXSITED);
             }
             user.setEmail(request.email());
         }
+
+        // 3. Cập nhật các trường được gửi lên
         if (request.fullName() != null) {
             user.setFullName(request.fullName());
         }
@@ -71,6 +79,19 @@ public class UserServiceImpl implements UserService {
         if(request.birthDate() != null){
             user.setBirthDate(request.birthDate());
         }
+        // Nếu có cập nhật ảnh đại diện mới
+        if (request.avatarUrl() != null) {
+            String newAvatarUrl = request.avatarUrl().trim();
+            String oldAvatarUrl = user.getAvatarUrl();
+
+            // Nếu người dùng đã có ảnh cũ và ảnh mới khác ảnh cũ -> Tự động dọn dẹp ảnh cũ trên Cloudinary
+            if (oldAvatarUrl != null && !oldAvatarUrl.isBlank() && !oldAvatarUrl.equals(newAvatarUrl)) {
+                fileService.deleteByUrl(oldAvatarUrl);
+            }
+            user.setAvatarUrl(newAvatarUrl);
+        }
+
+        // 4. Lưu và trả về
         User newUser = userRepository.save(user);
         return toUserResponse(newUser);
     }
@@ -124,6 +145,7 @@ public class UserServiceImpl implements UserService {
                 .fullName(user.getFullName())
                 .phoneNumber(user.getPhoneNumber())
                 .bio(user.getBio())
+                .avatarUrl(user.getAvatarUrl())
                 .role(user.getRole().name())
                 .userStatus(user.getStatus().name())
                 .createdAt(user.getCreatedAt())

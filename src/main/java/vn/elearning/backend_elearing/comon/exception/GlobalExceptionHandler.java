@@ -39,6 +39,7 @@ public class GlobalExceptionHandler {
                 .error(errorCode.getStatus().getReasonPhrase())
                 .timestamp(Instant.now())
                 .path(path)
+                .errors(ex.getDetails())
                 .build();
         return ResponseEntity.status(errorCode.getStatus()).body(response);
     }

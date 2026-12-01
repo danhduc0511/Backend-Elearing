@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
+import vn.elearning.backend_elearing.comon.service.FileService;
 import vn.elearning.backend_elearing.course.dto.request.CreateLessonRequest;
 import vn.elearning.backend_elearing.course.dto.request.UpdateLessonRequest;
 import vn.elearning.backend_elearing.course.dto.response.CreateLessonResponse;
@@ -23,17 +24,19 @@ import java.util.List;
 public class LessonServiceImpl implements LessonService {
     private final LessonRepository lessonRepository;
     private final ChapterRepository chapterRepository;
+    private final FileService fileService;
     @Override
     public CreateLessonResponse createLesson(CreateLessonRequest request) {
-        Chapter chapter = chapterRepository.findById(request.ChapterId())
+        Chapter chapter = chapterRepository.findById(request.chapterId())
                 .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
-        int order = (int)lessonRepository.countByChapterId(request.ChapterId()) + 1;
+        int order = (int)lessonRepository.countByChapterId(request.chapterId()) + 1;
         Lesson lesson = Lesson.builder()
                 .chapter(chapter)
                 .lessonName(request.title())
                 .description(request.description())
                 .lessonType(request.lessonType())
                 .videoKey(request.videoKey())
+                .durationSeconds(request.durationSecond() != null ? request.durationSecond() : 0)
                 .orderIndex(order)
                 .markdownContent(request.markdownContent())
                 .isFree(request.isFreePreview()!=null ? request.isFreePreview() : false)
@@ -53,10 +56,15 @@ public class LessonServiceImpl implements LessonService {
 
     @Override
     @Transactional
-    public LessonDetailResponse updateLesson(UpdateLessonRequest request) {
+    public LessonDetailResponse updateLesson(UpdateLessonRequest request, Long userId) {
         //1. Lấy bài học cần cập nhật
         Lesson lesson = lessonRepository.findById(request.lessonId())
                 .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+
+        //1.1. Chỉ giảng viên sở hữu khóa học chứa bài học mới được cập nhật
+        if (!lesson.getChapter().getCourse().getTeacher().getId().equals(userId)) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
 
         //2. Cập nhật thông tin bài học(Null = không cập nhật)
         if (request.title() != null) {
@@ -65,8 +73,16 @@ public class LessonServiceImpl implements LessonService {
         if (request.description() != null) {
             lesson.setDescription(request.description());
         }
+        // Nếu có cập nhật video mới
         if (request.videoKey() != null) {
-            lesson.setVideoKey(request.videoKey());
+            String newVideoUrl = request.videoKey().trim();
+            String oldVideoUrl = lesson.getVideoKey();
+
+            // Nếu bài học đã có video cũ và video mới khác video cũ -> Tự động dọn dẹp video cũ trên Cloudinary
+            if (oldVideoUrl != null && !oldVideoUrl.isBlank() && !oldVideoUrl.equals(newVideoUrl)) {
+                fileService.deleteByUrl(oldVideoUrl);
+            }
+            lesson.setVideoKey(newVideoUrl);
         }
         if (request.lessonType() != null) {
             lesson.setLessonType(request.lessonType());

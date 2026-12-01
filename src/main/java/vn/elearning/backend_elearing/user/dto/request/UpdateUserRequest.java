@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.hibernate.validator.constraints.URL;
 
 import java.time.LocalDate;
 
@@ -23,6 +24,11 @@ public record UpdateUserRequest(
         @Size(max = 20, message = "Phone number must not exceed 20 characters")
         String phoneNumber,
 
-        String bio
+        String bio,
+
+        // URL ảnh lấy từ POST /api/v1/files/upload/image
+        @URL(message = "Avatar URL must be valid")
+        @Size(max = 2048, message = "Avatar URL must not exceed 2048 characters")
+        String avatarUrl
 ) {
 }

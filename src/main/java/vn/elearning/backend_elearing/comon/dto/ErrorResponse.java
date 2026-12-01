@@ -17,4 +17,6 @@ public class ErrorResponse {
     private String error;
     private Instant timestamp;
     private String path;
+    // Chi tiết lỗi tùy chọn (ví dụ lỗi theo dòng khi import); không có thì không xuất hiện trong JSON
+    private Object errors;
 }

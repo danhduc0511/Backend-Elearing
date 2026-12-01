@@ -16,7 +16,7 @@ import vn.elearning.backend_elearing.comon.service.FileService;
 @RestController
 @RequestMapping("/api/v1/files")
 @RequiredArgsConstructor
-@Tag(name = "File", description = "Image and video uploads")
+@Tag(name = "File", description = "Image, video and document uploads")
 public class FileController {
     private final FileService fileService;
 
@@ -31,6 +31,13 @@ public class FileController {
     @Operation(summary = "Upload a video")
     public ApiResponse<FileResponse> uploadVideo(@RequestPart("file") MultipartFile file) {
         FileResponse response = fileService.uploadVideo(file);
+        return ApiResponse.success("Tải tệp tin lên Cloudinary thành công", response);
+    }
+
+    @PostMapping(value = "/upload/document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Upload a document (PDF, Word, PowerPoint)")
+    public ApiResponse<FileResponse> uploadDocument(@RequestPart("file") MultipartFile file) {
+        FileResponse response = fileService.uploadDocument(file);
         return ApiResponse.success("Tải tệp tin lên Cloudinary thành công", response);
     }
 }

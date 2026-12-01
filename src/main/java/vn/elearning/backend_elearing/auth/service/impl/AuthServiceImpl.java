@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.elearning.backend_elearing.auth.dto.ChangePasswordRequest;
 import vn.elearning.backend_elearing.auth.dto.LoginRequest;
 import vn.elearning.backend_elearing.auth.dto.LoginResponse;
-import vn.elearning.backend_elearing.auth.dto.LogoutRequest;
 import vn.elearning.backend_elearing.auth.entity.Token;
 import vn.elearning.backend_elearing.auth.repository.TokenRepository;
 import vn.elearning.backend_elearing.auth.service.AuthService;
@@ -39,15 +38,18 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public LoginResponse login(LoginRequest loginRequest) {
+        // 1. Xác thực email/mật khẩu (sai thông tin hoặc tài khoản không ACTIVE → AUTHENTICATION_FAILED)
         UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(loginRequest.email(),
                 loginRequest.password());
         Authentication authentication = authenticationManager.authenticate(authenticationToken);
         User user = (User) authentication.getPrincipal();
         String role = user.getRole().name();
-        // Thời hạn từ cấu hình JWT: access token tính bằng giây, refresh token tính bằng ngày.
+
+        // 2. Tạo cặp token. Thời hạn từ cấu hình JWT: access token tính bằng giây, refresh token tính bằng ngày.
         String accessToken = jwtService.generateAccessToken(user.getId(), role);
         String refreshToken = jwtService.generateRefreshToken(user.getId());
 
+        // 3. Lưu refresh token để làm mới / thu hồi về sau
         Token token = Token.builder()
                 .user(user)
                 .token(refreshToken)
@@ -56,7 +58,7 @@ public class AuthServiceImpl implements AuthService {
                 .build();
         tokenRepository.save(token);
 
-        // 6. Trả về LoginResponse chứa đủ cặp Token và danh sách Roles để Frontend điều hướng
+        // 4. Trả về token và role để Frontend điều hướng (refresh token được controller đặt vào cookie)
         return LoginResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
@@ -65,11 +67,50 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public LoginResponse refreshToken(String refreshToken) {
+        // 1. Cookie không có refresh token
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new AppException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+
+        // 2. Chỉ refresh token đã lưu khi đăng nhập mới hợp lệ (access token không bao giờ được lưu)
+        Token token = tokenRepository.findByToken(refreshToken)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REFRESH_TOKEN));
+
+        // 3. Token đã bị thu hồi hoặc hết hạn
+        if (Boolean.TRUE.equals(token.getRevoked())
+                || token.getExpiryDate() == null
+                || token.getExpiryDate().isBefore(Instant.now())) {
+            throw new AppException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+
+        // 4. Tài khoản không còn hoạt động
+        User user = token.getUser();
+        if (!user.isEnabled()) {
+            throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
+        }
+
+        // 5. Cấp access token mới, giữ nguyên refresh token cũ
+        String role = user.getRole().name();
+        return LoginResponse.builder()
+                .accessToken(jwtService.generateAccessToken(user.getId(), role))
+                .refreshToken(refreshToken)
+                .role(role)
+                .build();
+    }
+
+    @Override
     @Transactional
-    public void logout(LogoutRequest request) {
-        Token token = tokenRepository.findByToken(request.refreshToken())
+    public void logout(String refreshToken) {
+        // 1. Tìm refresh token lấy từ cookie
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new AppException(ErrorCode.REFRESH_TOKEN_NOT_FOUND);
+        }
+        Token token = tokenRepository.findByToken(refreshToken)
                 .orElseThrow(() -> new AppException(ErrorCode.REFRESH_TOKEN_NOT_FOUND));
 
+        // 2. Thu hồi token
         token.setRevoked(true);
         tokenRepository.save(token);
     }
@@ -77,9 +118,11 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void changePassword(Long userId, ChangePasswordRequest request) {
+        // 1. Lấy người dùng hiện tại
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
+        // 2. Kiểm tra mật khẩu cũ đúng và mật khẩu mới khác mật khẩu cũ
         if (!passwordEncoder.matches(request.oldPassword(), user.getPassword())) {
             throw new AppException(ErrorCode.PASSWORD_NOT_MATCH);
         }
@@ -88,6 +131,7 @@ public class AuthServiceImpl implements AuthService {
             throw new AppException(ErrorCode.SAME_OLD_PASSWORD);
         }
 
+        // 3. Lưu mật khẩu mới và xóa mọi refresh token → các phiên khác phải đăng nhập lại
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
         tokenRepository.deleteByUser(user);

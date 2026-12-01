@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 import vn.elearning.backend_elearing.course.enums.LessonType;
 
 /**
- * Required: title, lessonType, ChapterId.
+ * Required: title, lessonType, chapterId.
  * Optional: videoKey, durationSecond, isFreePreview, markdownContent.
  */
 public record CreateLessonRequest(
@@ -35,6 +35,6 @@ public record CreateLessonRequest(
 
         @NotNull(message = "Chapter ID is required")
         @Positive(message = "Chapter ID must be greater than 0")
-        Long ChapterId
+        Long chapterId
 ) {
 }

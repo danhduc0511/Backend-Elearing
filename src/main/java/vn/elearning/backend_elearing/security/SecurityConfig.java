@@ -52,6 +52,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception{
+        CustomAuthenticationEntryPoint authenticationEntryPoint = new CustomAuthenticationEntryPoint();
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
@@ -60,17 +61,19 @@ public class SecurityConfig {
                                         "/swagger-ui.html", "/swagger-ui/**",
                                         "/api-docs", "/api-docs/**"
                                 ).permitAll()
-                                .requestMatchers("/api/v1/**").permitAll()
-//                                .requestMatchers(
-//                                        HttpMethod.POST,
-//                                        "/api/v1/auth/login",
-//                                        "/api/v1/files/upload/image",
-//                                        "/api/v1/files/upload/video"
-//                                ).permitAll()
+                                // Chỉ đăng nhập, đăng ký và làm mới token (xác thực bằng cookie refresh token)
+                                // không cần access token; mọi API còn lại bắt buộc Bearer token.
+                                .requestMatchers(
+                                        HttpMethod.POST,
+                                        "/api/v1/auth/login",
+                                        "/api/v1/auth/refresh",
+                                        "/api/v1/users/create"
+                                ).permitAll()
                                 .anyRequest().authenticated()
                         )
-                .oauth2ResourceServer(oauth2 ->
-                        oauth2.jwt(jwt -> jwt.decoder(jwtDecoder())
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .jwt(jwt -> jwt.decoder(jwtDecoder())
                                 .jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
@@ -125,8 +128,13 @@ public class SecurityConfig {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKeySpec)
                 .macAlgorithm(MacAlgorithm.HS512)
                 .build();
+        // Chỉ chấp nhận access token làm Bearer; refresh token không được dùng để gọi API.
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefault()
+                JwtValidators.createDefault(),
+                jwt -> TokenType.ACCESS_TOKEN.name().equals(jwt.getClaimAsString("tokenType"))
+                        ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(new OAuth2Error(
+                                "invalid_token", "An access token is required", null))
         ));
         return decoder;
     }

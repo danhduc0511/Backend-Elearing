@@ -75,7 +75,7 @@ class CourseChapterEndpointsTest {
         when(courseService.getAllCourse(1, 10, "createdAt", "desc"))
                 .thenReturn(new PageResponse<>(List.of(), 1, 10, 0, 0));
 
-        mockMvc.perform(get("/api/v1/courses"))
+        mockMvc.perform(get("/api/v1/courses").header("Authorization", bearer("STUDENT")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.page").value(1))
                 .andExpect(jsonPath("$.data.size").value(10));
@@ -84,7 +84,7 @@ class CourseChapterEndpointsTest {
 
     @Test
     void passesExplicitPaginationAndSortToService() throws Exception {
-        mockMvc.perform(get("/api/v1/courses")
+        mockMvc.perform(get("/api/v1/courses").header("Authorization", bearer("STUDENT"))
                         .param("page", "2").param("size", "5")
                         .param("sortBy", "price").param("direction", "asc"))
                 .andExpect(status().isOk());
@@ -96,7 +96,7 @@ class CourseChapterEndpointsTest {
         when(courseService.getCourseBySlug("java-basic"))
                 .thenReturn(CourseDetailResponse.builder().id(7L).slug("java-basic").build());
 
-        mockMvc.perform(get("/api/v1/courses/slug/java-basic"))
+        mockMvc.perform(get("/api/v1/courses/slug/java-basic").header("Authorization", bearer("STUDENT")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(7));
         verify(courseService).getCourseBySlug("java-basic");
@@ -195,7 +195,7 @@ class CourseChapterEndpointsTest {
         when(courseService.getCourseBySlug("missing")).thenThrow(new AppException(ErrorCode.COURSE_NOT_FOUND));
         when(courseService.softDeleteCourse(7L, 42L)).thenThrow(new AppException(ErrorCode.FORBIDDEN));
 
-        mockMvc.perform(get("/api/v1/courses/slug/missing"))
+        mockMvc.perform(get("/api/v1/courses/slug/missing").header("Authorization", bearer("STUDENT")))
                 .andExpect(status().isNotFound());
         mockMvc.perform(delete("/api/v1/courses/7").header("Authorization", bearer("TEACHER")))
                 .andExpect(status().isForbidden());

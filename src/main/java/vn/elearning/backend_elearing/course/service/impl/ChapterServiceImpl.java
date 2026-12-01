@@ -10,23 +10,32 @@ import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.dto.request.CreateChapterRequest;
 import vn.elearning.backend_elearing.course.dto.request.UpdateChapterRequest;
+import vn.elearning.backend_elearing.course.dto.response.ChapterLessonsResponse;
 import vn.elearning.backend_elearing.course.dto.response.ChapterResponse;
+import vn.elearning.backend_elearing.course.dto.response.LessonResponse;
 import vn.elearning.backend_elearing.course.dto.response.UpdateChapterResponse;
 import vn.elearning.backend_elearing.course.entity.Chapter;
 import vn.elearning.backend_elearing.course.entity.Course;
+import vn.elearning.backend_elearing.course.entity.Lesson;
 import vn.elearning.backend_elearing.course.repository.ChapterRepository;
 import vn.elearning.backend_elearing.course.repository.CourseRepository;
+import vn.elearning.backend_elearing.course.repository.LessonRepository;
 import vn.elearning.backend_elearing.course.service.ChapterService;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.enums.UserRole;
 import vn.elearning.backend_elearing.user.enums.UserStatus;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 @Service
 @RequiredArgsConstructor
 public class ChapterServiceImpl implements ChapterService {
     private final ChapterRepository chapterRepository;
     private final CourseRepository courseRepository;
+    private final LessonRepository lessonRepository;
     private final UserRepository userRepository;
 
     @Override
@@ -70,7 +79,7 @@ public class ChapterServiceImpl implements ChapterService {
             chapter.setDescription(request.description());
         }
 
-        Chapter savedChapter = chapterRepository.saveAndFlush(chapter);
+        Chapter savedChapter = chapterRepository.save(chapter);
         return UpdateChapterResponse.builder()
                 .id(savedChapter.getId())
                 .title(savedChapter.getChapterName())
@@ -86,5 +95,51 @@ public class ChapterServiceImpl implements ChapterService {
                 .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
 
         chapterRepository.delete(chapter);
+    }
+
+    // Giảng viên chủ khóa lấy chương kèm bài học (mọi trạng thái khóa học)
+    @Override
+    @Transactional(readOnly = true)
+    public List<ChapterLessonsResponse> getChaptersWithLessons(Long courseId, Long userId) {
+        // 1. Khóa học phải tồn tại và thuộc giảng viên đang đăng nhập
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+        if (!course.getTeacher().getId().equals(userId)) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+
+        // 2. Lấy chương theo thứ tự
+        List<Chapter> chapters = chapterRepository.findByCourse_IdOrderByOrderIndexAsc(courseId);
+        if (chapters.isEmpty()) {
+            return List.of();
+        }
+
+        // 3. Lấy bài học của mọi chương trong một query rồi gom theo chương
+        List<Long> chapterIds = chapters.stream().map(Chapter::getId).toList();
+        Map<Long, List<LessonResponse>> lessonsByChapter = lessonRepository
+                .findByChapter_IdInOrderByOrderIndexAsc(chapterIds).stream()
+                .collect(Collectors.groupingBy(
+                        lesson -> lesson.getChapter().getId(),
+                        Collectors.mapping(this::toLessonResponse, Collectors.toList())));
+
+        // 4. Ghép chương với bài học, chương chưa có bài học trả danh sách rỗng
+        return chapters.stream()
+                .map(chapter -> ChapterLessonsResponse.builder()
+                        .id(String.valueOf(chapter.getId()))
+                        .title(chapter.getChapterName())
+                        .orderIndex(chapter.getOrderIndex())
+                        .lessons(lessonsByChapter.getOrDefault(chapter.getId(), List.of()))
+                        .build())
+                .toList();
+    }
+
+    // Map bài học sang DTO tóm tắt (chỉ trường cần để chọn bài học)
+    private LessonResponse toLessonResponse(Lesson lesson) {
+        return LessonResponse.builder()
+                .id(String.valueOf(lesson.getId()))
+                .name(lesson.getLessonName())
+                .orderIndex(lesson.getOrderIndex())
+                .lessonType(lesson.getLessonType())
+                .build();
     }
 }

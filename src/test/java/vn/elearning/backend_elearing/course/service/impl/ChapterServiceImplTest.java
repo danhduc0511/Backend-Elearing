@@ -85,7 +85,7 @@ class ChapterServiceImplTest {
                 () -> assertEquals(4, chapter.getOrderIndex()),
                 () -> assertEquals(3L, chapter.getCourse().getId())
         );
-        verify(chapterRepository).saveAndFlush(chapter);
+        verify(chapterRepository).save(chapter);
         verifyNoInteractions(courseRepository);
     }
 
@@ -118,7 +118,7 @@ class ChapterServiceImplTest {
 
         assertError(ErrorCode.CHAPTER_NOT_FOUND);
 
-        verify(chapterRepository, never()).saveAndFlush(any());
+        verify(chapterRepository, never()).save(any());
     }
 
     @Test
@@ -130,7 +130,7 @@ class ChapterServiceImplTest {
         assertError(ErrorCode.FORBIDDEN);
 
         assertEquals("Old title", chapter.getChapterName());
-        verify(chapterRepository, never()).saveAndFlush(any());
+        verify(chapterRepository, never()).save(any());
     }
 
     @ParameterizedTest
@@ -193,7 +193,7 @@ class ChapterServiceImplTest {
 
     private void givenOwnedChapter() {
         when(chapterRepository.findById(11L)).thenReturn(Optional.of(chapter));
-        when(chapterRepository.saveAndFlush(chapter)).thenAnswer(invocation -> {
+        when(chapterRepository.save(chapter)).thenAnswer(invocation -> {
             chapter.setUpdatedAt(updatedAt);
             return chapter;
         });

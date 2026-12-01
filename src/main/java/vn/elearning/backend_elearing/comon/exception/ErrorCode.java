@@ -19,6 +19,7 @@ public enum ErrorCode {
     PASSWORD_NOT_MATCH(1009, "Mật khẩu cũ không chính xác", HttpStatus.BAD_REQUEST),
     SAME_OLD_PASSWORD(1010, "Mật khẩu mới không được trùng với mật khẩu cũ", HttpStatus.BAD_REQUEST),
     TOKEN_GENERATION_FAILED(1011, "Không thể tạo token xác thực", HttpStatus.INTERNAL_SERVER_ERROR),
+    INVALID_REFRESH_TOKEN(1012, "Refresh token không hợp lệ hoặc đã hết hạn", HttpStatus.UNAUTHORIZED),
 
     CATEGORY_NOT_FOUND(2000, "Không tìm thấy danh mục", HttpStatus.NOT_FOUND),
     COURSE_SLUG_CONFLICT(2001, "Đường dẫn khóa học đã tồn tại, vui lòng thử lại", HttpStatus.CONFLICT),
@@ -33,10 +34,32 @@ public enum ErrorCode {
     COMMENT_NOT_FOUND(3002, "Không tìm thấy bình luận ", HttpStatus.NOT_FOUND),
 
     FILE_EMPTY(4001, "Tệp tin tải lên không được để trống", HttpStatus.BAD_REQUEST),
-    FILE_TOO_LARGE(4002, "Kích thước tệp vượt quá dung lượng cho phép (tối đa 5MB)", HttpStatus.BAD_REQUEST),
-    INVALID_FILE_FORMAT(4003, "Định dạng file không hợp lệ (chỉ hỗ trợ JPG, JPEG, PNG, WEBP,MP4, QUICKTIME)", HttpStatus.BAD_REQUEST),
+    FILE_TOO_LARGE(4002, "Kích thước tệp vượt quá dung lượng cho phép", HttpStatus.BAD_REQUEST),
+    INVALID_FILE_FORMAT(4003, "Định dạng tệp không phù hợp với loại tải lên", HttpStatus.BAD_REQUEST),
     UPLOAD_FAILED(4004, "Tải tệp tin lên Cloudinary thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
     FILE_UPLOAD_ERROR(4005, "Lỗi khi tải tệp lên Cloudinary", HttpStatus.INTERNAL_SERVER_ERROR),
+
+    EXERCISE_NOT_FOUND(5000, "Không tìm thấy bài tập", HttpStatus.NOT_FOUND),
+    EXERCISE_INVALID_QUESTION(5001, "Câu hỏi của bài tập không hợp lệ", HttpStatus.BAD_REQUEST),
+    EXERCISE_NOT_AVAILABLE(5002, "Bài tập chưa mở để làm bài", HttpStatus.BAD_REQUEST),
+    EXERCISE_NOT_ENROLLED(5003, "Bạn chưa đăng ký khóa học của bài tập này", HttpStatus.FORBIDDEN),
+    SUBMISSION_INVALID_ANSWER(5005, "Câu trả lời không hợp lệ", HttpStatus.BAD_REQUEST),
+    SUBMISSION_NOT_FOUND(5006, "Không tìm thấy lượt làm bài", HttpStatus.NOT_FOUND),
+    SUBMISSION_NOT_IN_PROGRESS(5008, "Lượt làm bài đã nộp hoặc đã kết thúc", HttpStatus.CONFLICT),
+    SUBMISSION_EXPIRED(5009, "Đã hết thời gian làm bài", HttpStatus.BAD_REQUEST),
+    SUBMISSION_NOT_SUBMITTED(5010, "Lượt làm bài chưa nộp", HttpStatus.CONFLICT),
+    EXERCISE_INVALID_STATUS_TRANSITION(5011, "Không thể chuyển bài tập sang trạng thái này", HttpStatus.CONFLICT),
+    QUESTION_NOT_FOUND(5012, "Không tìm thấy câu hỏi", HttpStatus.NOT_FOUND),
+    QUESTION_IN_USE(5013, "Câu hỏi đang nằm trong đề đã xuất bản, hoặc đang trong đề nên không đổi loại được", HttpStatus.CONFLICT),
+    EXERCISE_NOT_EDITABLE(5014, "Chỉ thêm câu vào đề đang ở bản nháp", HttpStatus.CONFLICT),
+    QUESTION_IMPORT_FILE_INVALID(5015, "File import phải là .xlsx, tối đa 5 MB và 500 câu", HttpStatus.BAD_REQUEST),
+    QUESTION_IMPORT_INVALID(5016, "File import có dòng không hợp lệ, không câu nào được lưu", HttpStatus.BAD_REQUEST),
+
+    ARTICLE_NOT_FOUND(6000, "Không tìm thấy bài viết blog", HttpStatus.NOT_FOUND),
+    ARTICLE_INVALID_STATUS_TRANSITION(6001, "Không thể chuyển bài viết sang trạng thái này", HttpStatus.CONFLICT),
+
+    LESSON_DOCUMENT_NOT_FOUND(7000, "Không tìm thấy tài liệu", HttpStatus.NOT_FOUND),
+    LESSON_DOCUMENT_ACCESS_DENIED(7001, "Bạn cần đăng ký khóa học để xem tài liệu này", HttpStatus.FORBIDDEN),
     ;
     private final int code;
     private final String message;

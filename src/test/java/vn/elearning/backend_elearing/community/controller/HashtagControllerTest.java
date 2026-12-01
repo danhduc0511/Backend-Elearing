@@ -59,7 +59,7 @@ class HashtagControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"Java", "  Java  ", "\u2003Java\u2003"})
     void createsHashtagWithStrippedName(String name) throws Exception {
-        when(hashtagRepository.saveAndFlush(any(Hashtag.class))).thenAnswer(invocation -> {
+        when(hashtagRepository.save(any(Hashtag.class))).thenAnswer(invocation -> {
             Hashtag hashtag = invocation.getArgument(0);
             hashtag.setId(7L);
             return hashtag;
@@ -78,7 +78,7 @@ class HashtagControllerTest {
     @Test
     void acceptsNameWithExactly100Characters() throws Exception {
         String name = "a".repeat(100);
-        when(hashtagRepository.saveAndFlush(any(Hashtag.class)))
+        when(hashtagRepository.save(any(Hashtag.class)))
                 .thenReturn(Hashtag.builder().id(7L).name(name).build());
 
         mockMvc.perform(post("/api/v1/hashtags")
@@ -135,14 +135,14 @@ class HashtagControllerTest {
                 .andExpect(jsonPath("$.message").value("Hashtag đã tồn tại"))
                 .andExpect(jsonPath("$.path").value("/api/v1/hashtags"));
 
-        verify(hashtagRepository, never()).saveAndFlush(any(Hashtag.class));
+        verify(hashtagRepository, never()).save(any(Hashtag.class));
     }
 
     @Test
     void returnsConflictWhenConcurrentInsertViolatesUniqueName() throws Exception {
         ConstraintViolationException violation = new ConstraintViolationException(
                 "Duplicate hashtag", new SQLException("Duplicate name", "23505"), "uk_hashtags_name");
-        when(hashtagRepository.saveAndFlush(any(Hashtag.class)))
+        when(hashtagRepository.save(any(Hashtag.class)))
                 .thenThrow(new DataIntegrityViolationException("Duplicate hashtag", violation));
 
         mockMvc.perform(post("/api/v1/hashtags")
@@ -154,7 +154,7 @@ class HashtagControllerTest {
     @Test
     void doesNotReportUnrelatedDatabaseFailureAsDuplicateName() {
         DataIntegrityViolationException failure = new DataIntegrityViolationException("Other constraint");
-        when(hashtagRepository.saveAndFlush(any(Hashtag.class))).thenThrow(failure);
+        when(hashtagRepository.save(any(Hashtag.class))).thenThrow(failure);
 
         ServletException exception = assertThrows(ServletException.class, () ->
                 mockMvc.perform(post("/api/v1/hashtags")

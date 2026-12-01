@@ -26,6 +26,7 @@ import vn.elearning.backend_elearing.course.dto.request.CreateCourseRequest;
 import vn.elearning.backend_elearing.course.dto.request.UpdateCourseRequest;
 import vn.elearning.backend_elearing.course.dto.response.CourseDetailResponse;
 import vn.elearning.backend_elearing.course.dto.response.CreateCourseResponse;
+import vn.elearning.backend_elearing.course.dto.response.TeacherCourseSummaryResponse;
 import vn.elearning.backend_elearing.course.service.CourseService;
 
 @RestController
@@ -44,7 +45,7 @@ public class CourseController {
         CreateCourseResponse response = courseService.createCourse(request, userId);
         return ApiResponse.<CreateCourseResponse>builder()
                 .code(HttpStatus.CREATED.value())
-                .message("Thao tác thành công")
+                .message("Tạo khóa học thành công")
                 .data(response)
                 .build();
     }
@@ -57,13 +58,26 @@ public class CourseController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String direction
     ) {
-        return ApiResponse.success(courseService.getAllCourse(page, size, sortBy, direction));
+        return ApiResponse.success("Lấy danh sách khóa học thành công", courseService.getAllCourse(page, size, sortBy, direction));
+    }
+
+    @GetMapping("/me")
+    @Operation(summary = "Get courses created by the authenticated teacher")
+    public ApiResponse<PageResponse<TeacherCourseSummaryResponse>> getMyCourses(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String direction
+    ) {
+        Long userId = getUserId(jwt);
+        return ApiResponse.success("Lấy danh sách khóa học của giảng viên thành công", courseService.getMyCourses(userId, page, size, sortBy, direction));
     }
 
     @GetMapping("/slug/{slug}")
     @Operation(summary = "Get published course details by slug")
     public ApiResponse<CourseDetailResponse> getCourseBySlug(@PathVariable("slug") String slug) {
-        return ApiResponse.success(courseService.getCourseBySlug(slug));
+        return ApiResponse.success("Lấy chi tiết khóa học thành công", courseService.getCourseBySlug(slug));
     }
 
     @PutMapping("/{id}")

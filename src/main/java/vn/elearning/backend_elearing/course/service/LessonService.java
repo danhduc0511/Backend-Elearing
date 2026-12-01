@@ -10,7 +10,7 @@ import java.util.List;
 public interface LessonService {
     CreateLessonResponse createLesson(CreateLessonRequest request);
     List<LessonDetailResponse> getAllLessonByChapterId(Long chapterId);
-    LessonDetailResponse updateLesson(UpdateLessonRequest request);
+    LessonDetailResponse updateLesson(UpdateLessonRequest request, Long userId);
     LessonDetailResponse getLessonById(Long lessonId);
     void deleteLesson(Long lessonId);
 }

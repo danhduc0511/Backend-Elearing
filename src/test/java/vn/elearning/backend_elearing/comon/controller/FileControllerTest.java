@@ -36,15 +36,11 @@ class FileControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"image", "video"})
+    @ValueSource(strings = {"image", "video", "document"})
     void uploadsMultipartFileAndReturnsResponse(String type) throws Exception {
         MockMultipartFile file = file(type);
         FileResponse response = new FileResponse("elearing/asset", "https://example.com/asset");
-        if (type.equals("image")) {
-            when(fileService.uploadImage(file)).thenReturn(response);
-        } else {
-            when(fileService.uploadVideo(file)).thenReturn(response);
-        }
+        when(upload(type, file)).thenReturn(response);
 
         mockMvc.perform(multipart("/api/v1/files/upload/" + type).file(file))
                 .andExpect(status().isOk())
@@ -52,16 +48,12 @@ class FileControllerTest {
                 .andExpect(jsonPath("$.data.publicId").value(response.publicId()))
                 .andExpect(jsonPath("$.data.secureUrl").value(response.secureUrl()));
 
-        if (type.equals("image")) {
-            verify(fileService).uploadImage(file);
-        } else {
-            verify(fileService).uploadVideo(file);
-        }
+        upload(type, verify(fileService), file);
         verifyNoMoreInteractions(fileService);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"image", "video"})
+    @ValueSource(strings = {"image", "video", "document"})
     void rejectsMissingFilePartBeforeCallingService(String type) throws Exception {
         mockMvc.perform(multipart("/api/v1/files/upload/" + type))
                 .andExpect(status().isBadRequest());
@@ -70,7 +62,7 @@ class FileControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"image", "video"})
+    @ValueSource(strings = {"image", "video", "document"})
     void rejectsJsonRequestBeforeCallingService(String type) throws Exception {
         mockMvc.perform(post("/api/v1/files/upload/" + type)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -81,15 +73,11 @@ class FileControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"image", "video"})
+    @ValueSource(strings = {"image", "video", "document"})
     void returnsApplicationErrorFromService(String type) throws Exception {
         MockMultipartFile file = file(type);
         AppException exception = new AppException(ErrorCode.INVALID_FILE_FORMAT);
-        if (type.equals("image")) {
-            when(fileService.uploadImage(file)).thenThrow(exception);
-        } else {
-            when(fileService.uploadVideo(file)).thenThrow(exception);
-        }
+        when(upload(type, file)).thenThrow(exception);
 
         mockMvc.perform(multipart("/api/v1/files/upload/" + type).file(file))
                 .andExpect(status().isBadRequest())
@@ -97,9 +85,25 @@ class FileControllerTest {
                 .andExpect(jsonPath("$.path").value("/api/v1/files/upload/" + type));
     }
 
+    // Gọi hàm upload của service tương ứng với loại
+    private FileResponse upload(String type, MockMultipartFile file) {
+        return upload(type, fileService, file);
+    }
+
+    private FileResponse upload(String type, FileService service, MockMultipartFile file) {
+        return switch (type) {
+            case "image" -> service.uploadImage(file);
+            case "video" -> service.uploadVideo(file);
+            default -> service.uploadDocument(file);
+        };
+    }
+
     private MockMultipartFile file(String type) {
-        String extension = type.equals("image") ? "jpeg" : "mp4";
-        return new MockMultipartFile("file", "sample." + extension,
-                type + "/" + extension, new byte[]{1, 2, 3});
+        String contentType = switch (type) {
+            case "image" -> "image/jpeg";
+            case "video" -> "video/mp4";
+            default -> "application/pdf";
+        };
+        return new MockMultipartFile("file", "sample", contentType, new byte[]{1, 2, 3});
     }
 }

@@ -12,7 +12,7 @@ import vn.elearning.backend_elearing.course.enums.LessonType;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Lesson extends BaseEntity {
+public class    Lesson extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -22,7 +22,7 @@ public class Lesson extends BaseEntity {
     @Column(name = "lesson_name", nullable = false, length = 255)
     private String lessonName;
 
-    @Column(name = "description", length = 255)
+    @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
     @Column(name = "order_index", nullable = false)

@@ -9,6 +9,7 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import jakarta.servlet.Filter;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,10 +52,12 @@ import java.util.Date;
 import java.util.Map;
 import java.util.Optional;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -71,6 +74,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class AuthControllerTest {
     private static final String SECRET = "test-only-secret-".repeat(4);
+    private static final String REFRESH_COOKIE = "refreshToken";
     private static final String EMAIL = "student@example.com";
     private static final String PASSWORD = "Test-password-123!";
     private static final String LOGIN_BODY = "{\"email\":\"" + EMAIL + "\",\"password\":\"" + PASSWORD + "\"}";
@@ -91,7 +95,8 @@ class AuthControllerTest {
         context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("testJwt", Map.of(
                 "jwt.secret", SECRET,
                 "jwt.access-token-expiration", "3600",
-                "jwt.refresh-token-expiration", "14")));
+                "jwt.refresh-token-expiration", "14",
+                "jwt.refresh-token-cookie-secure", "false")));
         context.register(SecurityConfig.class, UserDetailServiceImpl.class,
                 AuthServiceImpl.class, JwtServiceImpl.class, AuthController.class,
                 GlobalExceptionHandler.class, MvcConfiguration.class, ProtectedController.class);
@@ -248,18 +253,61 @@ class AuthControllerTest {
     }
 
     @Test
-    void logoutRevokesRefreshTokenAndReturnsSuccess() throws Exception {
+    void refreshWithCookieReturnsNewAccessTokenAndKeepsCookie() throws Exception {
+        LoginResponse loginResponse = login();
+        ArgumentCaptor<Token> tokenCaptor = ArgumentCaptor.forClass(Token.class);
+        verify(tokenRepository).save(tokenCaptor.capture());
+        when(tokenRepository.findByToken(loginResponse.refreshToken())).thenReturn(Optional.of(tokenCaptor.getValue()));
+
+        MvcResult result = mockMvc.perform(post("/api/v1/auth/refresh")
+                        .cookie(new Cookie(REFRESH_COOKIE, loginResponse.refreshToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.message").value("Làm mới token thành công"))
+                .andExpect(jsonPath("$.data.role").value("STUDENT"))
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist())
+                .andExpect(header().doesNotExist("Set-Cookie"))
+                .andReturn();
+
+        String accessToken = JsonPath.read(result.getResponse().getContentAsString(), "$.data.accessToken");
+        JWTClaimsSet claims = SignedJWT.parse(accessToken).getJWTClaimsSet();
+        assertEquals("42", claims.getSubject());
+        assertEquals("ACCESS_TOKEN", claims.getStringClaim("tokenType"));
+        mockMvc.perform(get("/test/auth/identity").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void refreshWithoutCookieReturnsUnauthorized() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/refresh"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_REFRESH_TOKEN.getCode()));
+
+        verifyNoInteractions(tokenRepository);
+    }
+
+    @Test
+    void refreshWithAccessTokenInCookieReturnsUnauthorized() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .cookie(new Cookie(REFRESH_COOKIE, accessToken())))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_REFRESH_TOKEN.getCode()));
+    }
+
+    @Test
+    void logoutRevokesRefreshTokenAndClearsCookie() throws Exception {
         Token token = Token.builder().token("stored-refresh-token").user(user).build();
         when(tokenRepository.findByToken("stored-refresh-token")).thenReturn(Optional.of(token));
 
         mockMvc.perform(post("/api/v1/auth/logout")
                         .header("Authorization", "Bearer " + accessToken())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\":\"stored-refresh-token\"}"))
+                        .cookie(new Cookie(REFRESH_COOKIE, "stored-refresh-token")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.message").value("Đăng xuất thành công"))
-                .andExpect(jsonPath("$.data").doesNotExist());
+                .andExpect(jsonPath("$.data").doesNotExist())
+                .andExpect(header().string("Set-Cookie", containsString(REFRESH_COOKIE + "=;")))
+                .andExpect(header().string("Set-Cookie", containsString("Max-Age=0")));
 
         assertTrue(token.getRevoked());
         verify(tokenRepository).save(token);
@@ -270,22 +318,28 @@ class AuthControllerTest {
     void logoutWithUnknownRefreshTokenReturnsNotFound() throws Exception {
         mockMvc.perform(post("/api/v1/auth/logout")
                         .header("Authorization", "Bearer " + accessToken())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\":\"missing-token\"}"))
+                        .cookie(new Cookie(REFRESH_COOKIE, "missing-token")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(ErrorCode.REFRESH_TOKEN_NOT_FOUND.getCode()));
 
         verify(tokenRepository, never()).save(any(Token.class));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"{}", "{\"refreshToken\":\"\"}", "{\"refreshToken\":\"   \"}"})
-    void logoutRejectsBlankRefreshToken(String body) throws Exception {
+    @Test
+    void logoutWithoutCookieReturnsNotFound() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/logout").header("Authorization", "Bearer " + accessToken()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ErrorCode.REFRESH_TOKEN_NOT_FOUND.getCode()));
+
+        verifyNoInteractions(userRepository, tokenRepository);
+    }
+
+    @Test
+    void logoutWithoutAccessTokenReturnsUnauthorizedAndKeepsRefreshToken() throws Exception {
         mockMvc.perform(post("/api/v1/auth/logout")
-                        .header("Authorization", "Bearer " + accessToken())
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(400));
+                        .cookie(new Cookie(REFRESH_COOKIE, "stored-refresh-token")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
 
         verifyNoInteractions(userRepository, tokenRepository);
     }
@@ -300,7 +354,8 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.message").value("Đổi mật khẩu thành công. Vui lòng đăng nhập lại!"))
-                .andExpect(jsonPath("$.data").doesNotExist());
+                .andExpect(jsonPath("$.data").doesNotExist())
+                .andExpect(header().string("Set-Cookie", containsString("Max-Age=0")));
 
         assertTrue(context.getBean(PasswordEncoder.class).matches(NEW_PASSWORD, user.getPassword()));
         verify(userRepository).findById(42L);
@@ -356,13 +411,33 @@ class AuthControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/v1/auth/logout", "/api/v1/auth/change-password"})
-    void anonymousAccountRequestsWithMissingFieldsReturnBadRequest(String path) throws Exception {
-        mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(400));
+    @ValueSource(strings = {"{}", CHANGE_PASSWORD_BODY})
+    void anonymousChangePasswordReturnsUnauthenticated(String body) throws Exception {
+        mockMvc.perform(post("/api/v1/auth/change-password")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()))
+                .andExpect(jsonPath("$.path").value("/api/v1/auth/change-password"));
 
         verifyNoInteractions(userRepository, tokenRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "GET /api/v1/courses",
+            "GET /api/v1/courses/slug/java-basic",
+            "GET /api/v1/lessons/1",
+            "GET /api/v1/comments/posts/1",
+            "GET /api/v1/users/1",
+            "POST /api/v1/auth/logout",
+            "POST /api/v1/files/upload/image"
+    })
+    void everyApiExceptLoginRegisterAndRefreshRequiresAccessToken(String request) throws Exception {
+        String[] parts = request.split(" ");
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .request(org.springframework.http.HttpMethod.valueOf(parts[0]), parts[1]))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
     }
 
     @ParameterizedTest
@@ -389,11 +464,17 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.role").value("STUDENT"))
                 .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
-                .andExpect(jsonPath("$.data.refreshToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist())
+                .andExpect(header().string("Set-Cookie", containsString("HttpOnly")))
+                .andExpect(header().string("Set-Cookie", containsString("SameSite=Strict")))
+                .andExpect(header().string("Set-Cookie", containsString("Path=/api/v1/auth")))
+                .andExpect(header().string("Set-Cookie", containsString("Max-Age=" + Duration.ofDays(14).getSeconds())))
                 .andReturn();
         String body = result.getResponse().getContentAsString();
+        Cookie refreshCookie = result.getResponse().getCookie(REFRESH_COOKIE);
+        assertNotNull(refreshCookie);
         return new LoginResponse(JsonPath.read(body, "$.data.accessToken"),
-                JsonPath.read(body, "$.data.refreshToken"), JsonPath.read(body, "$.data.role"));
+                refreshCookie.getValue(), JsonPath.read(body, "$.data.role"));
     }
 
     private void assertLoginFailure(String body) throws Exception {

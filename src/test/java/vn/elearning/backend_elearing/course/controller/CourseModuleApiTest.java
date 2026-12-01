@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import vn.elearning.backend_elearing.comon.service.FileService;
 import vn.elearning.backend_elearing.auth.service.impl.JwtServiceImpl;
 import vn.elearning.backend_elearing.comon.exception.GlobalExceptionHandler;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
@@ -51,7 +52,7 @@ class CourseModuleApiTest {
              "courseType":"VIDEO","categoryId":1}
             """;
     private static final String LESSON_BODY = """
-            {"title":"Introduction","lessonType":"VIDEO","ChapterId":11,
+            {"title":"Introduction","lessonType":"VIDEO","chapterId":11,
              "videoKey":"course/intro","durationSecond":120}
             """;
     private AnnotationConfigWebApplicationContext context;
@@ -109,7 +110,6 @@ class CourseModuleApiTest {
         when(courses.save(any())).thenAnswer(i -> { Course c = i.getArgument(0); c.setId(7L); return c; });
         when(categories.save(any())).thenAnswer(i -> { Category c = i.getArgument(0); c.setId(1L); return c; });
         when(chapters.save(any())).thenAnswer(i -> { Chapter c = i.getArgument(0); c.setId(11L); return c; });
-        when(chapters.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
         when(lessons.save(any())).thenAnswer(i -> { Lesson l = i.getArgument(0); l.setId(21L); return l; });
         when(enrollments.save(any())).thenAnswer(i -> { Enrollment e = i.getArgument(0); e.setId(31L); return e; });
     }
@@ -157,18 +157,50 @@ class CourseModuleApiTest {
         when(courses.findByCourseStaus(eq(CourseStaus.PUBLISHED), any(Pageable.class)))
                 .thenAnswer(i -> new PageImpl<>(List.of(course), i.getArgument(1), 1));
         when(courses.findBySlugAndCourseStaus("java-basic", CourseStaus.PUBLISHED)).thenReturn(Optional.of(course));
-        mvc.perform(get("/api/v1/courses")).andExpect(status().isOk())
+        mvc.perform(authorized(get("/api/v1/courses"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(1));
-        mvc.perform(get("/api/v1/courses/slug/java-basic")).andExpect(status().isOk())
+        mvc.perform(authorized(get("/api/v1/courses/slug/java-basic"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(7));
-        mvc.perform(get("/api/v1/courses/slug/missing")).andExpect(status().isNotFound());
+        mvc.perform(authorized(get("/api/v1/courses/slug/missing"))).andExpect(status().isNotFound());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"page=0", "page=-1", "size=0", "sortBy=password", "direction=invalid"})
     void rejectsInvalidPaginationAndSort(String query) throws Exception {
-        mvc.perform(get("/api/v1/courses?" + query)).andExpect(status().isBadRequest());
+        mvc.perform(authorized(get("/api/v1/courses?" + query))).andExpect(status().isBadRequest());
         verify(courses, never()).findByCourseStaus(any(), any());
+    }
+
+    @Test
+    void listsCurrentTeachersCoursesOfAllStatusesWithCounts() throws Exception {
+        Course draft = Course.builder().id(8L).title("Spring").slug("spring")
+                .courseStaus(CourseStaus.DRAFT).teacher(teacher).category(course.getCategory()).build();
+        when(courses.findByTeacherId(eq(42L), any(Pageable.class)))
+                .thenAnswer(i -> new PageImpl<>(List.of(course, draft), i.getArgument(1), 2));
+        when(chapters.countGroupByCourseIds(List.of(7L, 8L))).thenReturn(List.<Object[]>of(new Object[]{7L, 2L}));
+        when(lessons.countGroupByCourseIds(List.of(7L, 8L))).thenReturn(List.<Object[]>of(new Object[]{7L, 5L}));
+        when(enrollments.countGroupByCourseIds(List.of(7L, 8L))).thenReturn(List.<Object[]>of(new Object[]{7L, 3L}));
+
+        mvc.perform(authorized(get("/api/v1/courses/me"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.content[0].status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.data.content[0].category").value("Programming"))
+                .andExpect(jsonPath("$.data.content[0].chaptersCount").value(2))
+                .andExpect(jsonPath("$.data.content[0].lessonCount").value(5))
+                .andExpect(jsonPath("$.data.content[0].studentCount").value(3))
+                .andExpect(jsonPath("$.data.content[0].rating").value(4.5))
+                .andExpect(jsonPath("$.data.content[0].chapters").doesNotExist())
+                .andExpect(jsonPath("$.data.content[1].status").value("DRAFT"))
+                .andExpect(jsonPath("$.data.content[1].chaptersCount").value(0))
+                .andExpect(jsonPath("$.data.content[1].lessonCount").value(0))
+                .andExpect(jsonPath("$.data.content[1].studentCount").value(0));
+    }
+
+    @Test
+    void rejectsMyCoursesWithoutTokenOrWithInvalidSort() throws Exception {
+        mvc.perform(get("/api/v1/courses/me")).andExpect(status().isUnauthorized());
+        mvc.perform(authorized(get("/api/v1/courses/me?sortBy=password"))).andExpect(status().isBadRequest());
+        verify(courses, never()).findByTeacherId(any(), any());
     }
 
     @Test
@@ -221,6 +253,22 @@ class CourseModuleApiTest {
         mvc.perform(authorized(post("/api/v1/lessons")).content(LESSON_BODY))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.data.id").value("21"));
         verify(lessons).save(argThat(l -> Integer.valueOf(120).equals(l.getDurationSeconds())));
+    }
+
+    @Test
+    void rejectsBlankVideoKeyWhenUpdatingLesson() throws Exception {
+        mvc.perform(authorized(patch("/api/v1/lessons")).content("{\"lessonId\":21,\"videoKey\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+        verify(lessons, never()).save(any());
+    }
+
+    @Test
+    void rejectsLessonUpdateByTeacherWhoDoesNotOwnCourse() throws Exception {
+        course.setTeacher(User.builder().id(99L).build());
+
+        mvc.perform(authorized(patch("/api/v1/lessons")).content("{\"lessonId\":21,\"title\":\"Changed\"}"))
+                .andExpect(status().isForbidden());
+        verify(lessons, never()).save(any());
     }
 
     @Test
@@ -341,5 +389,6 @@ class CourseModuleApiTest {
         @Bean LessonProgressRepository progress() { return mock(LessonProgressRepository.class); }
         @Bean UserRepository users() { return mock(UserRepository.class); }
         @Bean UserDetailsService userDetailsService() { return mock(UserDetailsService.class); }
+        @Bean FileService fileService() { return mock(FileService.class); }
     }
 }

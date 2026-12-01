@@ -10,17 +10,22 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
+import vn.elearning.backend_elearing.comon.service.FileService;
 import vn.elearning.backend_elearing.course.dto.request.CreateCourseRequest;
 import vn.elearning.backend_elearing.course.dto.request.UpdateCourseRequest;
 import vn.elearning.backend_elearing.course.dto.response.ChapterDetailResponse;
 import vn.elearning.backend_elearing.course.dto.response.ChapterResponse;
 import vn.elearning.backend_elearing.course.dto.response.CourseDetailResponse;
 import vn.elearning.backend_elearing.course.dto.response.CreateCourseResponse;
+import vn.elearning.backend_elearing.course.dto.response.TeacherCourseSummaryResponse;
 import vn.elearning.backend_elearing.course.entity.Category;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.enums.CourseStaus;
 import vn.elearning.backend_elearing.course.repository.CategoryRepository;
+import vn.elearning.backend_elearing.course.repository.ChapterRepository;
 import vn.elearning.backend_elearing.course.repository.CourseRepository;
+import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
+import vn.elearning.backend_elearing.course.repository.LessonRepository;
 import vn.elearning.backend_elearing.course.service.CourseService;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.enums.UserRole;
@@ -30,6 +35,7 @@ import vn.elearning.backend_elearing.user.repository.UserRepository;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -39,10 +45,16 @@ import java.util.stream.Collectors;
 public class CourseServiceImpl implements CourseService {
     private static final int MAX_SLUG_PREFIX_LENGTH = 222;
     private static final Set<String> SORT_FIELDS = Set.of("id", "title", "price", "createdAt");
+    // Chức năng đánh giá (review) chưa triển khai nên tạm trả điểm cố định
+    private static final double DEFAULT_RATING = 4.5;
 
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
     private final CategoryRepository categoryRepository;
+    private final ChapterRepository chapterRepository;
+    private final LessonRepository lessonRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final FileService fileService;
 
     @Override
     @Transactional
@@ -109,8 +121,16 @@ public class CourseServiceImpl implements CourseService {
             course.setCourseType(request.courseType());
         }
 
+        // Nếu có cập nhật ảnh bìa mới
         if (request.thumbnailUrl() != null) {
-            course.setThumbnailUrl(request.thumbnailUrl());
+            String newThumbnailUrl = request.thumbnailUrl().trim();
+            String oldThumbnailUrl = course.getThumbnailUrl();
+
+            // Nếu khóa học đã có ảnh cũ và ảnh mới khác ảnh cũ -> Tự động dọn dẹp ảnh cũ trên Cloudinary
+            if (oldThumbnailUrl != null && !oldThumbnailUrl.isBlank() && !oldThumbnailUrl.equals(newThumbnailUrl)) {
+                fileService.deleteByUrl(oldThumbnailUrl);
+            }
+            course.setThumbnailUrl(newThumbnailUrl);
         }
 
         Course savedCourse = courseRepository.save(course);
@@ -138,16 +158,7 @@ public class CourseServiceImpl implements CourseService {
     @Transactional(readOnly = true)
     public PageResponse<CourseDetailResponse> getAllCourse(
             int page, int size, String sortBy, String direction) {
-        if (page <= 0 || size <= 0
-                || sortBy == null || !SORT_FIELDS.contains(sortBy)
-                || (!"asc".equalsIgnoreCase(direction) && !"desc".equalsIgnoreCase(direction))) {
-            throw new AppException(ErrorCode.INVALID_REQUEST);
-        }
-
-        Sort sort = "asc".equalsIgnoreCase(direction)
-                ? Sort.by(sortBy).ascending()
-                : Sort.by(sortBy).descending();
-        Pageable pageable = PageRequest.of(page - 1, size, sort);
+        Pageable pageable = buildPageable(page, size, sortBy, direction);
 
         Page<CourseDetailResponse> courses = courseRepository
                 .findByCourseStaus(CourseStaus.PUBLISHED, pageable)
@@ -170,6 +181,69 @@ public class CourseServiceImpl implements CourseService {
                 .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
 
         return toCourseDetailResponse(course);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<TeacherCourseSummaryResponse> getMyCourses(
+            Long userId, int page, int size, String sortBy, String direction) {
+        // 1. Kiểm tra tham số phân trang/sắp xếp
+        Pageable pageable = buildPageable(page, size, sortBy, direction);
+
+        // 2. Lấy các khóa học do giảng viên tạo (mọi trạng thái)
+        Page<Course> courses = courseRepository.findByTeacherId(userId, pageable);
+        List<Long> courseIds = courses.getContent().stream().map(Course::getId).toList();
+
+        // 3. Đếm số chương, số bài học, số học viên cho các khóa trong trang (mỗi loại 1 query)
+        Map<Long, Long> chapterCounts = courseIds.isEmpty()
+                ? Map.of() : toCountMap(chapterRepository.countGroupByCourseIds(courseIds));
+        Map<Long, Long> lessonCounts = courseIds.isEmpty()
+                ? Map.of() : toCountMap(lessonRepository.countGroupByCourseIds(courseIds));
+        Map<Long, Long> studentCounts = courseIds.isEmpty()
+                ? Map.of() : toCountMap(enrollmentRepository.countGroupByCourseIds(courseIds));
+
+        // 4. Map sang DTO rút gọn và trả về dạng phân trang
+        Page<TeacherCourseSummaryResponse> result = courses.map(course -> TeacherCourseSummaryResponse.builder()
+                .id(course.getId())
+                .title(course.getTitle())
+                .slug(course.getSlug())
+                .thumbnailUrl(course.getThumbnailUrl())
+                .status(course.getCourseStaus())
+                .category(course.getCategory().getTitle())
+                .updatedAt(course.getUpdatedAt())
+                .chaptersCount(chapterCounts.getOrDefault(course.getId(), 0L))
+                .lessonCount(lessonCounts.getOrDefault(course.getId(), 0L))
+                .studentCount(studentCounts.getOrDefault(course.getId(), 0L))
+                .rating(DEFAULT_RATING)
+                .build());
+
+        return new PageResponse<>(
+                result.getContent(),
+                result.getNumber() + 1,
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages()
+        );
+    }
+
+    private Pageable buildPageable(int page, int size, String sortBy, String direction) {
+        if (page <= 0 || size <= 0
+                || sortBy == null || !SORT_FIELDS.contains(sortBy)
+                || (!"asc".equalsIgnoreCase(direction) && !"desc".equalsIgnoreCase(direction))) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
+        Sort sort = "asc".equalsIgnoreCase(direction)
+                ? Sort.by(sortBy).ascending()
+                : Sort.by(sortBy).descending();
+        return PageRequest.of(page - 1, size, sort);
+    }
+
+    // Chuyển kết quả query đếm [courseId, count] thành Map courseId -> count
+    private Map<Long, Long> toCountMap(List<Object[]> rows) {
+        return rows.stream().collect(Collectors.toMap(
+                row -> (Long) row[0],
+                row -> (Long) row[1]));
     }
 
 

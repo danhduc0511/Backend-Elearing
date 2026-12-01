@@ -11,6 +11,7 @@ public record UserResponse(
         String fullName ,
         String phoneNumber,
         String bio,
+        String avatarUrl,
         String role,
         String userStatus,
         Instant createdAt

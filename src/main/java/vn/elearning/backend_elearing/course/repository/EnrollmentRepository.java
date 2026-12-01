@@ -6,6 +6,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.elearning.backend_elearing.course.entity.Enrollment;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,4 +20,8 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     // Lấy danh sách khóa học đã đăng ký của học viên, sắp xếp mới nhất lên đầu
     List<Enrollment> findAllByUserId_IdOrderByCreatedAtDesc(Long userId);
+
+    // Đếm số học viên ghi danh theo từng khóa học: mỗi phần tử là [courseId, count]
+    @Query("SELECT e.courseId.id, COUNT(e) FROM Enrollment e WHERE e.courseId.id IN :courseIds GROUP BY e.courseId.id")
+    List<Object[]> countGroupByCourseIds(@Param("courseIds") Collection<Long> courseIds);
 }

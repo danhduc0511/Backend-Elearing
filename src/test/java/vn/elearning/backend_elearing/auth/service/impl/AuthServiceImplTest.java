@@ -2,19 +2,26 @@ package vn.elearning.backend_elearing.auth.service.impl;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import vn.elearning.backend_elearing.auth.dto.ChangePasswordRequest;
-import vn.elearning.backend_elearing.auth.dto.LogoutRequest;
+import vn.elearning.backend_elearing.auth.dto.LoginResponse;
 import vn.elearning.backend_elearing.auth.entity.Token;
 import vn.elearning.backend_elearing.auth.repository.TokenRepository;
 import vn.elearning.backend_elearing.auth.service.JwtService;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.user.entity.User;
+import vn.elearning.backend_elearing.user.enums.UserRole;
+import vn.elearning.backend_elearing.user.enums.UserStatus;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,6 +43,7 @@ class AuthServiceImplTest {
     private UserRepository userRepository;
     private TokenRepository tokenRepository;
     private PasswordEncoder passwordEncoder;
+    private JwtService jwtService;
     private AuthServiceImpl service;
     private User user;
 
@@ -44,9 +52,93 @@ class AuthServiceImplTest {
         userRepository = mock(UserRepository.class);
         tokenRepository = mock(TokenRepository.class);
         passwordEncoder = new BCryptPasswordEncoder();
+        jwtService = mock(JwtService.class);
         service = new AuthServiceImpl(userRepository, tokenRepository,
-                mock(AuthenticationManager.class), mock(JwtService.class), passwordEncoder);
-        user = User.builder().id(42L).password(passwordEncoder.encode(OLD_PASSWORD)).build();
+                mock(AuthenticationManager.class), jwtService, passwordEncoder);
+        user = User.builder().id(42L).role(UserRole.STUDENT)
+                .password(passwordEncoder.encode(OLD_PASSWORD)).build();
+    }
+
+    @Test
+    void refreshTokenIssuesNewAccessTokenAndKeepsRefreshToken() {
+        Token token = Token.builder().token("refresh-token").user(user)
+                .expiryDate(Instant.now().plus(1, ChronoUnit.DAYS)).build();
+        when(tokenRepository.findByToken("refresh-token")).thenReturn(Optional.of(token));
+        when(jwtService.generateAccessToken(42L, "STUDENT")).thenReturn("new-access-token");
+
+        LoginResponse response = service.refreshToken("refresh-token");
+
+        assertEquals("new-access-token", response.accessToken());
+        assertEquals("refresh-token", response.refreshToken());
+        assertEquals("STUDENT", response.role());
+        verify(tokenRepository, never()).save(any(Token.class));
+        verify(jwtService, never()).generateRefreshToken(any());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void refreshTokenRejectsMissingCookie(String refreshToken) {
+        AppException exception = assertThrows(AppException.class, () -> service.refreshToken(refreshToken));
+
+        assertEquals(ErrorCode.INVALID_REFRESH_TOKEN, exception.getErrorCode());
+        verifyNoInteractions(tokenRepository, jwtService);
+    }
+
+    @Test
+    void refreshTokenRejectsUnknownToken() {
+        when(tokenRepository.findByToken("missing-token")).thenReturn(Optional.empty());
+
+        AppException exception = assertThrows(AppException.class, () -> service.refreshToken("missing-token"));
+
+        assertEquals(ErrorCode.INVALID_REFRESH_TOKEN, exception.getErrorCode());
+        verifyNoInteractions(jwtService);
+    }
+
+    @Test
+    void refreshTokenRejectsRevokedToken() {
+        Token token = Token.builder().token("refresh-token").user(user).revoked(true)
+                .expiryDate(Instant.now().plus(1, ChronoUnit.DAYS)).build();
+        when(tokenRepository.findByToken("refresh-token")).thenReturn(Optional.of(token));
+
+        AppException exception = assertThrows(AppException.class, () -> service.refreshToken("refresh-token"));
+
+        assertEquals(ErrorCode.INVALID_REFRESH_TOKEN, exception.getErrorCode());
+        verifyNoInteractions(jwtService);
+    }
+
+    @Test
+    void refreshTokenRejectsExpiredToken() {
+        Token token = Token.builder().token("refresh-token").user(user)
+                .expiryDate(Instant.now().minusSeconds(1)).build();
+        when(tokenRepository.findByToken("refresh-token")).thenReturn(Optional.of(token));
+
+        AppException exception = assertThrows(AppException.class, () -> service.refreshToken("refresh-token"));
+
+        assertEquals(ErrorCode.INVALID_REFRESH_TOKEN, exception.getErrorCode());
+        verifyNoInteractions(jwtService);
+    }
+
+    @Test
+    void refreshTokenRejectsInactiveUser() {
+        user.setStatus(UserStatus.INACTIVE);
+        Token token = Token.builder().token("refresh-token").user(user)
+                .expiryDate(Instant.now().plus(1, ChronoUnit.DAYS)).build();
+        when(tokenRepository.findByToken("refresh-token")).thenReturn(Optional.of(token));
+
+        AppException exception = assertThrows(AppException.class, () -> service.refreshToken("refresh-token"));
+
+        assertEquals(ErrorCode.AUTHENTICATION_FAILED, exception.getErrorCode());
+        verifyNoInteractions(jwtService);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    void logoutRejectsMissingCookie(String refreshToken) {
+        AppException exception = assertThrows(AppException.class, () -> service.logout(refreshToken));
+
+        assertEquals(ErrorCode.REFRESH_TOKEN_NOT_FOUND, exception.getErrorCode());
+        verifyNoInteractions(tokenRepository);
     }
 
     @Test
@@ -54,7 +146,7 @@ class AuthServiceImplTest {
         Token token = Token.builder().token("refresh-token").user(user).build();
         when(tokenRepository.findByToken("refresh-token")).thenReturn(Optional.of(token));
 
-        service.logout(new LogoutRequest("refresh-token"));
+        service.logout("refresh-token");
 
         assertTrue(token.getRevoked());
         verify(tokenRepository).save(token);
@@ -66,7 +158,7 @@ class AuthServiceImplTest {
         when(tokenRepository.findByToken("missing-token")).thenReturn(Optional.empty());
 
         AppException exception = assertThrows(AppException.class,
-                () -> service.logout(new LogoutRequest("missing-token")));
+                () -> service.logout("missing-token"));
 
         assertEquals(ErrorCode.REFRESH_TOKEN_NOT_FOUND, exception.getErrorCode());
         verify(tokenRepository, never()).save(any(Token.class));
@@ -77,7 +169,7 @@ class AuthServiceImplTest {
         Token token = Token.builder().token("refresh-token").user(user).revoked(true).build();
         when(tokenRepository.findByToken("refresh-token")).thenReturn(Optional.of(token));
 
-        service.logout(new LogoutRequest("refresh-token"));
+        service.logout("refresh-token");
 
         assertTrue(token.getRevoked());
         verify(tokenRepository).save(token);

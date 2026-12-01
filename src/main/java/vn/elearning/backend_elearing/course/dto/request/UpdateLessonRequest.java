@@ -18,10 +18,10 @@ public record UpdateLessonRequest(
         @Pattern(regexp = "(?s).*\\S.*", message = "Title must not be blank")
         String title,
 
-        @Size(max = 255, message = "Description must not exceed 255 characters")
         String description,
 
         @Size(max = 2048, message = "Video key must not exceed 2048 characters")
+        @Pattern(regexp = "(?s).*\\S.*", message = "Video key must not be blank")
         String videoKey,
 
         LessonType lessonType,

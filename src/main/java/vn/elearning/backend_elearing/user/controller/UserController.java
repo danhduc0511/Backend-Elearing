@@ -34,7 +34,7 @@ public class UserController {
     @PostMapping("/create")
     @Operation(summary = "Create a new user")
     public ApiResponse<UserResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
-        return ApiResponse.success(userService.createUser(request));
+        return ApiResponse.success("Tạo tài khoản thành công", userService.createUser(request));
     }
 
     @GetMapping
@@ -44,14 +44,14 @@ public class UserController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String direction) {
-        return ApiResponse.success(userService.getAllUser(page, size, sortBy, direction));
+        return ApiResponse.success("Lấy danh sách người dùng thành công", userService.getAllUser(page, size, sortBy, direction));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get user by ID")
     public ApiResponse<UserResponse> getUserById(
             @PathVariable @Positive(message = "ID phải là số nguyên dương") Long id) {
-        return ApiResponse.success(userService.getUserById(id));
+        return ApiResponse.success("Lấy thông tin người dùng thành công", userService.getUserById(id));
     }
 
     @PutMapping()
@@ -60,13 +60,13 @@ public class UserController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody UpdateUserRequest request) {
         long userId = Long.valueOf(jwt.getSubject());
-        return ApiResponse.success(userService.updateUser(userId, request));
+        return ApiResponse.success("Cập nhật thông tin người dùng thành công", userService.updateUser(userId, request));
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Soft delete a user")
     public ApiResponse<UserResponse> deleteUser(
             @PathVariable @Positive(message = "ID phải là số nguyên dương") Long id) {
-        return ApiResponse.success(userService.deleteUser(id));
+        return ApiResponse.success("Xóa người dùng thành công", userService.deleteUser(id));
     }
 }

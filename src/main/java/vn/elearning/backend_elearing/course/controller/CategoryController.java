@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,6 +15,8 @@ import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.course.dto.request.CreateCategoryRequest;
 import vn.elearning.backend_elearing.course.dto.response.CategoryResponse;
 import vn.elearning.backend_elearing.course.service.CategoryService;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/categories")
@@ -35,5 +38,11 @@ public class CategoryController {
                 .message("Tạo danh mục thành công")
                 .data(response)
                 .build();
+    }
+
+    @GetMapping
+    @Operation(summary = "Get all categories (for dropdown)")
+    public ApiResponse<List<CategoryResponse>> getAllCategories() {
+        return ApiResponse.success("Lấy danh sách danh mục thành công", categoryService.getAllCategories());
     }
 }

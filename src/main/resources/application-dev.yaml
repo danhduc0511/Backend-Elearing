@@ -20,8 +20,25 @@ spring:
 
   servlet:
     multipart:
-      max-file-size: 50MB
-      max-request-size: 50MB
+      max-file-size: 100MB
+      max-request-size: 100MB
+
+  # Gemini qua endpoint tương thích OpenAI, dùng để chấm tự luận
+  ai:
+    openai:
+      api-key: ${AI_API_KEY}
+      base-url: ${AI_BASE_URL:https://api.groq.com/openai/v1}
+      chat:
+        model: ${AI_MODEL:openai/gpt-oss-120b}
+        temperature: 0.1
+    # Chỉ dùng chat, tắt các model OpenAI khác
+    model:
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
 
 springdoc:
   api-docs:
@@ -39,3 +56,9 @@ jwt:
   secret: ${JWT_SECRET}
   access-token-expiration: ${JWT_ACCESS_TOKEN_EXPIRATION}
   refresh-token-expiration: ${JWT_REFRESH_TOKEN_EXPIRATION} # Đơn vị: ngày (14 = 14 ngày)
+  refresh-token-cookie-secure: ${JWT_REFRESH_COOKIE_SECURE:false} # true khi chạy HTTPS
+
+# Ghi log prompt và response gửi LLM (chỉ dev)
+logging:
+  level:
+    org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor: DEBUG

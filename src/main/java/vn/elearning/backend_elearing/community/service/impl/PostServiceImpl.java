@@ -58,7 +58,7 @@ public class PostServiceImpl implements PostService {
         hashtags.forEach(post::addHashtag);
         //Lưu vào database
         postRepository.save(post);
-        return null;
+        return  toPostResponse(post);
     }
 
     @Override
@@ -151,6 +151,7 @@ public class PostServiceImpl implements PostService {
     }
 
     private PostResponse toPostResponse(Post post) {
+        //Lay so id tu port
         return PostResponse.builder()
                 .id(post.getId())
                 .userId(post.getUser().getId())

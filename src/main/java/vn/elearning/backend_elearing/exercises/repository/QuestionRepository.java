@@ -1,0 +1,87 @@
+package vn.elearning.backend_elearing.exercises.repository;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+import vn.elearning.backend_elearing.exercises.entity.Question;
+import vn.elearning.backend_elearing.exercises.enums.Difficulty;
+import vn.elearning.backend_elearing.exercises.enums.ExerciseStatus;
+import vn.elearning.backend_elearing.exercises.enums.QuestionType;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface QuestionRepository extends JpaRepository<Question, Long> {
+
+    // Lọc câu ngân hàng chưa xóa trong các khóa của giảng viên teacherId.
+    // keywordPattern luôn khác null: service truyền "%từ khóa%" đã viết thường, escape %, _ và ! bằng '!', hoặc "%" để không lọc.
+    // Fetch join khóa học (ManyToOne) nên phân trang vẫn chạy ở DB; lựa chọn nạp theo lô nhờ @BatchSize.
+    @Query(value = """
+            SELECT q FROM Question q
+            JOIN FETCH q.course c
+            WHERE c.teacher.id = :teacherId
+              AND q.deletedAt IS NULL
+              AND (:courseId IS NULL OR c.id = :courseId)
+              AND (:questionType IS NULL OR q.questionType = :questionType)
+              AND (:difficulty IS NULL OR q.difficulty = :difficulty)
+              AND (:tag IS NULL OR q.tag = :tag)
+              AND LOWER(q.content) LIKE :keywordPattern ESCAPE '!'
+            """,
+            countQuery = """
+                    SELECT COUNT(q) FROM Question q
+                    JOIN q.course c
+                    WHERE c.teacher.id = :teacherId
+                      AND q.deletedAt IS NULL
+                      AND (:courseId IS NULL OR c.id = :courseId)
+                      AND (:questionType IS NULL OR q.questionType = :questionType)
+                      AND (:difficulty IS NULL OR q.difficulty = :difficulty)
+                      AND (:tag IS NULL OR q.tag = :tag)
+                      AND LOWER(q.content) LIKE :keywordPattern ESCAPE '!'
+                    """)
+    Page<Question> search(@Param("teacherId") Long teacherId,
+                          @Param("courseId") Long courseId,
+                          @Param("questionType") QuestionType questionType,
+                          @Param("difficulty") Difficulty difficulty,
+                          @Param("tag") String tag,
+                          @Param("keywordPattern") String keywordPattern,
+                          Pageable pageable);
+
+    // Câu chưa xóa nếu thuộc khóa của giảng viên; không phải chủ khóa coi như không tồn tại
+    Optional<Question> findByIdAndCourse_Teacher_IdAndDeletedAtIsNull(Long id, Long teacherId);
+
+    // Lấy các câu chưa xóa của một khóa theo danh sách id để nối vào đề.
+    // Thứ tự trả về không theo ids; service tự sắp lại và so số lượng để phát hiện id sai khóa, đã xóa hoặc không tồn tại.
+    List<Question> findAllByIdInAndCourse_IdAndDeletedAtIsNull(Collection<Long> ids, Long courseId);
+
+    // Câu có nằm trong đề ở trạng thái status không (dùng để chặn sửa câu của đề đã xuất bản)
+    @Query("""
+            SELECT COUNT(eq) > 0 FROM ExerciseQuestion eq
+            WHERE eq.question.id = :questionId AND eq.exercise.status = :status
+            """)
+    boolean existsInExerciseWithStatus(@Param("questionId") Long questionId,
+                                       @Param("status") ExerciseStatus status);
+
+    // Câu có nằm trong đề nào không (dùng để chặn đổi loại câu)
+    @Query("SELECT COUNT(eq) > 0 FROM ExerciseQuestion eq WHERE eq.question.id = :questionId")
+    boolean existsInAnyExercise(@Param("questionId") Long questionId);
+
+    // Số đề đang dùng từng câu, một query cho cả trang danh sách
+    @Query("""
+            SELECT eq.question.id AS questionId, COUNT(eq) AS exerciseCount
+            FROM ExerciseQuestion eq
+            WHERE eq.question.id IN :questionIds
+            GROUP BY eq.question.id
+            """)
+    List<ExerciseCount> countExercisesByQuestionIds(@Param("questionIds") Collection<Long> questionIds);
+
+    interface ExerciseCount {
+        Long getQuestionId();
+
+        Long getExerciseCount();
+    }
+}
