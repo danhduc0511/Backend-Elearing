@@ -23,6 +23,8 @@ import vn.elearning.backend_elearing.community.dto.request.UpdateCommentRequest;
 import vn.elearning.backend_elearing.community.dto.response.CommentResponse;
 import vn.elearning.backend_elearing.community.service.CommentService;
 import vn.elearning.backend_elearing.comon.dto.ApiResponse;
+import vn.elearning.backend_elearing.comon.exception.AppException;
+import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 
 import java.util.List;
 
@@ -89,12 +91,23 @@ public class CommentController {
     public ApiResponse<Void> deleteComment(
             @PathVariable("commentId") @Positive Long commentId,
             @AuthenticationPrincipal Jwt jwt) {
-        getUserId(jwt);
-        commentService.deleteComment(commentId);
+        commentService.deleteComment(getUserId(jwt), commentId);
         return ApiResponse.success("Xóa bình luận thành công", null);
     }
 
+    // Không có JWT hoặc subject không phải userId dương -> 401
     private Long getUserId(Jwt jwt) {
-        return Long.valueOf(jwt.getSubject());
+        if (jwt == null) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
+        try {
+            long userId = Long.parseLong(jwt.getSubject());
+            if (userId <= 0) {
+                throw new AppException(ErrorCode.UNAUTHENTICATED);
+            }
+            return userId;
+        } catch (NumberFormatException exception) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
     }
 }

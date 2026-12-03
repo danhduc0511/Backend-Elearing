@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,6 +15,8 @@ import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.community.dto.request.CreateHashtagRequest;
 import vn.elearning.backend_elearing.community.dto.response.HashtagResponse;
 import vn.elearning.backend_elearing.community.service.HashtagService;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/hashtags")
@@ -33,6 +36,12 @@ public class HashtagController {
                 .message("Tạo hashtag thành công")
                 .data(response)
                 .build();
+    }
+
+    @GetMapping
+    @Operation(summary = "Get all hashtags")
+    public ApiResponse<List<HashtagResponse>> getAllHashtags() {
+        return ApiResponse.success("Lấy danh sách hashtag thành công", hashtagService.getAllHashtags());
     }
 
 }

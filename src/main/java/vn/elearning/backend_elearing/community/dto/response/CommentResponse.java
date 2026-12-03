@@ -3,12 +3,17 @@ package vn.elearning.backend_elearing.community.dto.response;
 import lombok.Builder;
 
 import java.time.Instant;
+import java.util.List;
 
-@Builder
+@Builder(toBuilder = true)
 public record CommentResponse(
         Long id,
+        Long userId,
         String fullName,
+        String userAvatar,
+        Long parentId,
         String content,
-        Instant createdAt
+        Instant createdAt,
+        List<CommentResponse> replies
 ) {
 }

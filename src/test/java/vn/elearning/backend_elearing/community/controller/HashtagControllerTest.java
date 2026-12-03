@@ -10,6 +10,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
@@ -22,6 +23,7 @@ import vn.elearning.backend_elearing.community.repository.HashtagRepository;
 import vn.elearning.backend_elearing.community.service.impl.HashtagServiceImpl;
 
 import java.sql.SQLException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -31,6 +33,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -161,6 +164,20 @@ class HashtagControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Java\"}")));
 
         assertSame(failure, exception.getCause());
+    }
+
+    @Test
+    void listsAllHashtagsSortedByName() throws Exception {
+        when(hashtagRepository.findAll(Sort.by("name").ascending())).thenReturn(List.of(
+                Hashtag.builder().id(2L).name("Java").build(),
+                Hashtag.builder().id(1L).name("Spring").build()));
+
+        mockMvc.perform(get("/api/v1/hashtags"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data[0].id").value(2))
+                .andExpect(jsonPath("$.data[0].name").value("Java"))
+                .andExpect(jsonPath("$.data[1].name").value("Spring"));
     }
 
     @Configuration(proxyBeanMethods = false)

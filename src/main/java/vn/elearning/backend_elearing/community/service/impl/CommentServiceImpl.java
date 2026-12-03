@@ -19,7 +19,11 @@ import vn.elearning.backend_elearing.course.repository.LessonRepository;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -82,11 +86,32 @@ public class CommentServiceImpl implements CommentService {
                 .collect(Collectors.toList());
     }
 
+    // Trả bình luận gốc (cũ trước), các trả lời lồng trong replies ở mọi cấp
     @Transactional(readOnly = true)
     public List<CommentResponse> getCommentsByPostId(Long id){
-        List<Comment> comments = commentRepository.findAllByPost_Id(id);
-        return  comments.stream().map(this::toCommentResponse)
-                .collect(Collectors.toList());
+        List<Comment> comments = commentRepository.findAllByPost_Id(id).stream()
+                .sorted(Comparator.comparing(Comment::getCreatedAt,
+                                Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(Comment::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        Map<Long, List<Comment>> childrenByParentId = new HashMap<>();
+        List<Comment> roots = new ArrayList<>();
+        for (Comment comment : comments) {
+            if (comment.getParent() == null) {
+                roots.add(comment);
+            } else {
+                childrenByParentId.computeIfAbsent(comment.getParent().getId(), key -> new ArrayList<>())
+                        .add(comment);
+            }
+        }
+        return roots.stream().map(root -> toCommentTree(root, childrenByParentId)).toList();
+    }
+
+    private CommentResponse toCommentTree(Comment comment, Map<Long, List<Comment>> childrenByParentId) {
+        List<CommentResponse> replies = childrenByParentId.getOrDefault(comment.getId(), List.of()).stream()
+                .map(child -> toCommentTree(child, childrenByParentId))
+                .toList();
+        return toCommentResponse(comment).toBuilder().replies(replies).build();
     }
 
     @Transactional(readOnly = true)
@@ -111,17 +136,26 @@ public class CommentServiceImpl implements CommentService {
     }
 
     @Transactional
-    public void deleteComment(Long commentId){
-        Comment comment = commentRepository.findById(commentId).orElseThrow();
+    public void deleteComment(Long userId, Long commentId){
+        Comment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new AppException(ErrorCode.COMMENT_NOT_FOUND));
+        if (!Objects.equals(comment.getUser().getId(), userId)) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        // Trả lời bên dưới bị xóa theo (ON DELETE CASCADE ở DB)
         commentRepository.delete(comment);
     }
 
     private CommentResponse toCommentResponse(Comment comment) {
         return CommentResponse.builder()
                 .id(comment.getId())
+                .userId(comment.getUser().getId())
                 .fullName(comment.getUser().getFullName())
+                .userAvatar(comment.getUser().getAvatarUrl())
+                .parentId(comment.getParent() == null ? null : comment.getParent().getId())
                 .content(comment.getContent())
                 .createdAt(comment.getCreatedAt())
+                .replies(List.of())
                 .build();
     }
 
