@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.elearning.backend_elearing.comon.exception.AppException;
@@ -28,6 +29,7 @@ import vn.elearning.backend_elearing.user.repository.UserRepository;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -67,9 +69,13 @@ public class ChapterServiceImpl implements ChapterService {
     @Override
     @Transactional
     public UpdateChapterResponse updateChapter(UpdateChapterRequest request) {
+        User teacher = currentActiveTeacher();
 
         Chapter chapter = chapterRepository.findById(request.chapterId())
                 .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
+        if (!teacher.getId().equals(chapter.getCourse().getTeacher().getId())) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
 
         if (request.title() != null) {
             chapter.setChapterName(request.title().strip());
@@ -141,5 +147,31 @@ public class ChapterServiceImpl implements ChapterService {
                 .orderIndex(lesson.getOrderIndex())
                 .lessonType(lesson.getLessonType())
                 .build();
+    }
+
+    // Lấy giáo viên đang đăng nhập: chưa đăng nhập -> 401, không phải TEACHER ACTIVE -> 403
+    private User currentActiveTeacher() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
+        User user = findUser(auth)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        if (user.getRole() != UserRole.TEACHER || user.getStatus() != UserStatus.ACTIVE) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        return user;
+    }
+
+    // JWT: subject là userId; còn lại: name là email
+    private Optional<User> findUser(Authentication auth) {
+        if (auth.getPrincipal() instanceof Jwt jwt) {
+            try {
+                return userRepository.findById(Long.valueOf(jwt.getSubject()));
+            } catch (NumberFormatException exception) {
+                throw new AppException(ErrorCode.UNAUTHENTICATED);
+            }
+        }
+        return userRepository.findUserByEmail(auth.getName());
     }
 }

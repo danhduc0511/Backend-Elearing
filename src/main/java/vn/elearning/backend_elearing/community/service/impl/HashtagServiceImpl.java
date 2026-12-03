@@ -26,12 +26,25 @@ public class HashtagServiceImpl implements HashtagService {
             throw new AppException(ErrorCode.HASHTAG_ALREADY_EXISTS);
         }
         Hashtag hashtag = Hashtag.builder().name(name).build();
-        hashtag = hashtagRepository.save(hashtag);
+        try {
+            hashtag = hashtagRepository.save(hashtag);
+        } catch (DataIntegrityViolationException exception) {
+            // Hai request tạo trùng cùng lúc: vượt qua existsByName nhưng vướng unique ở DB
+            if (isDuplicateName(exception)) {
+                throw new AppException(ErrorCode.HASHTAG_ALREADY_EXISTS);
+            }
+            throw exception;
+        }
         return HashtagResponse.builder()
                 .id(hashtag.getId())
                 .name(hashtag.getName())
                 .build();
     }
+    private boolean isDuplicateName(DataIntegrityViolationException exception) {
+        return exception.getCause() instanceof ConstraintViolationException violation
+                && "uk_hashtags_name".equalsIgnoreCase(violation.getConstraintName());
+    }
+
     @Transactional
     public void deleteHashtag(Long id) {
         hashtagRepository.deleteById(id);

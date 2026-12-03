@@ -6,6 +6,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import vn.elearning.backend_elearing.comon.exception.AppException;
+import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -106,7 +108,19 @@ public class PostController {
                 postService.getPostsByUserId(userId, page, size, sortBy, direction).content());
     }
 
+    // Không có JWT hoặc subject không phải userId dương -> 401
     private Long getUserId(Jwt jwt) {
-          return   Long.valueOf(jwt.getSubject());
+        if (jwt == null) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
+        try {
+            long userId = Long.parseLong(jwt.getSubject());
+            if (userId <= 0) {
+                throw new AppException(ErrorCode.UNAUTHENTICATED);
+            }
+            return userId;
+        } catch (NumberFormatException exception) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
     }
 }

@@ -33,7 +33,11 @@ public class EnrollmentController {
     ) {
         Long userId = Long.valueOf(jwt.getSubject());
         EnrollmentResponse response = enrollmentService.enrollCourse(userId, request);
-        return ApiResponse.success("Đăng ký khóa học thành công", response);
+        return ApiResponse.<EnrollmentResponse>builder()
+                .code(HttpStatus.CREATED.value())
+                .message("Đăng ký khóa học thành công")
+                .data(response)
+                .build();
     }
 
     @GetMapping("/my-enrollments")

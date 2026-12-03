@@ -22,6 +22,10 @@ public class CategoryServiceImpl implements CategoryService {
                 .title(request.title())
                 .description(request.description())
                 .build();
+        // Giữ mặc định COURSE khi client không gửi categoryType
+        if (request.categoryType() != null) {
+            category.setCategoryType(request.categoryType());
+        }
 
         category = categoryRepository.save(category);
 
