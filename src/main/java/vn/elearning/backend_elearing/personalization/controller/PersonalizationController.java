@@ -3,6 +3,7 @@ package vn.elearning.backend_elearing.personalization.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -10,12 +11,15 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.comon.util.JwtUser;
 import vn.elearning.backend_elearing.personalization.dto.request.UpdateLearningProfileRequest;
 import vn.elearning.backend_elearing.personalization.dto.response.LearningProfileResponse;
+import vn.elearning.backend_elearing.personalization.dto.response.WeakTopicsResponse;
 import vn.elearning.backend_elearing.personalization.service.LearningProfileService;
+import vn.elearning.backend_elearing.personalization.service.PersonalizationService;
 
 @RestController
 @RequestMapping("/api/v1/personalization")
@@ -24,12 +28,23 @@ import vn.elearning.backend_elearing.personalization.service.LearningProfileServ
 public class PersonalizationController {
 
     private final LearningProfileService learningProfileService;
+    private final PersonalizationService personalizationService;
 
     @GetMapping("/profile")
     @Operation(summary = "Lấy hồ sơ học tập; chưa có thì trả mặc định (isDefault = true)")
     public ApiResponse<LearningProfileResponse> getProfile(@AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.success("Lấy hồ sơ học tập thành công",
                 learningProfileService.getProfile(JwtUser.userId(jwt)));
+    }
+
+    @GetMapping("/weak-topics")
+    @Operation(summary = "Mức thành thạo theo chủ đề và bài học, yếu nhất đứng đầu; lọc theo courseId nếu có")
+    public ApiResponse<WeakTopicsResponse> getWeakTopics(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(value = "courseId", required = false) @Positive Long courseId
+    ) {
+        return ApiResponse.success("Lấy phần yếu thành công",
+                personalizationService.getWeakTopics(JwtUser.userId(jwt), courseId));
     }
 
     @PutMapping("/profile")
