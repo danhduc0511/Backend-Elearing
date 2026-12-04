@@ -1,5 +1,11 @@
 package vn.elearning.backend_elearing.exercises.service.impl;
 
+import vn.elearning.backend_elearing.exercises.mapper.SubmissionMapper;
+import vn.elearning.backend_elearing.exercises.service.SubmissionGrader;
+import vn.elearning.backend_elearing.exercises.service.SubmissionAnswerValidator;
+import org.mockito.Spy;
+import vn.elearning.backend_elearing.course.repository.CourseRepository;
+import vn.elearning.backend_elearing.exercises.service.ExerciseAccess;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -47,10 +53,17 @@ class ExerciseSubmissionSubmitTest {
     private ExerciseRepository exerciseRepository;
     @Mock
     private EnrollmentRepository enrollmentRepository;
-    @Mock
-    private UserRepository userRepository;
-    @Mock
-    private EssayGradingService essayGradingService;
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final CourseRepository courseRepository = mock(CourseRepository.class);
+    private final EssayGradingService essayGradingService = mock(EssayGradingService.class);
+    @Spy
+    private ExerciseAccess exerciseAccess = new ExerciseAccess(userRepository, courseRepository);
+    @Spy
+    private SubmissionAnswerValidator answerValidator = new SubmissionAnswerValidator();
+    @Spy
+    private SubmissionGrader grader = new SubmissionGrader(essayGradingService);
+    @Spy
+    private SubmissionMapper submissionMapper = new SubmissionMapper();
     @InjectMocks
     private ExerciseSubmissionServiceImpl service;
 

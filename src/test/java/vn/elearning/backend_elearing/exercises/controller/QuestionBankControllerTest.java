@@ -1,0 +1,130 @@
+package vn.elearning.backend_elearing.exercises.controller;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import vn.elearning.backend_elearing.comon.exception.AppException;
+import vn.elearning.backend_elearing.comon.exception.ErrorCode;
+import vn.elearning.backend_elearing.comon.exception.GlobalExceptionHandler;
+import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportError;
+import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportResponse;
+import vn.elearning.backend_elearing.exercises.excel.QuestionExcelFormat;
+import vn.elearning.backend_elearing.exercises.service.QuestionBankService;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// Tầng HTTP của ngân hàng câu hỏi: mã trạng thái, body lỗi, multipart, tải file
+class QuestionBankControllerTest {
+
+    private QuestionBankService service;
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        service = mock(QuestionBankService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new QuestionBankController(service))
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+        Jwt jwt = Jwt.withTokenValue("test-token").header("alg", "HS512").subject("5").build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void returnsNotFoundForQuestionOfAnotherTeacher() throws Exception {
+        when(service.getQuestion(100L, 5L)).thenThrow(new AppException(ErrorCode.QUESTION_NOT_FOUND));
+
+        mockMvc.perform(get("/api/v1/question-bank/100"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(5012))
+                .andExpect(jsonPath("$.errors").doesNotExist());
+    }
+
+    @Test
+    void returnsConflictWhenEditingQuestionInPublishedExercise() throws Exception {
+        when(service.updateQuestion(eq(100L), any(), eq(5L))).thenThrow(new AppException(ErrorCode.QUESTION_IN_USE));
+
+        mockMvc.perform(put("/api/v1/question-bank/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"difficulty":"EASY","question":{"content":"x","questionType":"SINGLE_CHOICE","score":1,
+                                 "options":[{"content":"A","isCorrect":true},{"content":"B","isCorrect":false}]}}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(5013));
+    }
+
+    @Test
+    void rejectsCreateWithoutCourse() throws Exception {
+        mockMvc.perform(post("/api/v1/question-bank")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"difficulty\":\"EASY\"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void importReturnsRowErrorsWithBadRequest() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "cau-hoi.xlsx", QuestionExcelFormat.CONTENT_TYPE, new byte[]{1});
+        when(service.importQuestions(eq(3L), any(), eq(5L))).thenThrow(new AppException(ErrorCode.QUESTION_IMPORT_INVALID,
+                List.of(new QuestionImportError(38, "Đáp án đúng", "Đáp án 'G' không hợp lệ, chỉ dùng chữ A–F"))));
+
+        mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(5016))
+                .andExpect(jsonPath("$.errors[0].row").value(38))
+                .andExpect(jsonPath("$.errors[0].column").value("Đáp án đúng"))
+                .andExpect(jsonPath("$.errors[0].message").value("Đáp án 'G' không hợp lệ, chỉ dùng chữ A–F"));
+    }
+
+    @Test
+    void importReturnsCreatedWithIds() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "cau-hoi.xlsx", QuestionExcelFormat.CONTENT_TYPE, new byte[]{1});
+        when(service.importQuestions(eq(3L), any(), eq(5L))).thenReturn(new QuestionImportResponse(2, List.of("7", "8")));
+
+        mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.importedCount").value(2))
+                .andExpect(jsonPath("$.data.questionIds[1]").value("8"));
+    }
+
+    @Test
+    void downloadsTemplateAsAttachment() throws Exception {
+        when(service.getImportTemplate()).thenReturn(new byte[]{1, 2, 3});
+
+        mockMvc.perform(get("/api/v1/question-bank/import/template"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", QuestionExcelFormat.CONTENT_TYPE))
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.startsWith("attachment; filename=\"mau-ngan-hang-cau-hoi.xlsx\"")))
+                .andExpect(content().bytes(new byte[]{1, 2, 3}));
+    }
+}

@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.exercises.repository;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -64,6 +67,11 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
 
     // Lấy đề nếu thuộc khóa của giảng viên; bảng lesson/chapter/course chỉ dùng để lọc, chỉ nạp cột của exercises
     Optional<Exercise> findByIdAndLesson_Chapter_Course_Teacher_Id(Long id, Long teacherId);
+
+    // Như trên nhưng khóa dòng đề (SELECT ... FOR UPDATE) để hai lần nối câu đồng thời không trùng thứ tự
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT e FROM Exercise e WHERE e.id = :id AND e.lesson.chapter.course.teacher.id = :teacherId")
+    Optional<Exercise> findForUpdate(@Param("id") Long id, @Param("teacherId") Long teacherId);
 
     // Lấy đề kèm bài học và chương (ManyToOne) để biết khóa học khi kiểm tra enrollment
     @Query("""

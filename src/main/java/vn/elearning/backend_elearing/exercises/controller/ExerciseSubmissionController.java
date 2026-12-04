@@ -18,8 +18,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
-import vn.elearning.backend_elearing.comon.exception.AppException;
-import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.exercises.dto.request.ExerciseSubmissionRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.PreviewExerciseRequest;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionResponse;
@@ -40,7 +38,7 @@ public class ExerciseSubmissionController {
     @SecurityRequirement(name = "bearerAuth")
     public ApiResponse<StartExerciseSubmissionResponse> startExercise(
             @PathVariable("exerciseId") @Positive Long exerciseId, @AuthenticationPrincipal Jwt jwt) {
-        StartExerciseSubmissionResponse response = submissionService.startExercise(exerciseId, getUserId(jwt));
+        StartExerciseSubmissionResponse response = submissionService.startExercise(exerciseId, JwtUser.userId(jwt));
         return ApiResponse.<StartExerciseSubmissionResponse>builder()
                 .code(HttpStatus.OK.value())
                 .message("Bắt đầu làm bài thành công")
@@ -53,7 +51,7 @@ public class ExerciseSubmissionController {
     @SecurityRequirement(name = "bearerAuth")
     public ApiResponse<ExerciseSubmissionResponse> submitExercise(
             @Valid @RequestBody ExerciseSubmissionRequest request, @AuthenticationPrincipal Jwt jwt) {
-        ExerciseSubmissionResponse response = submissionService.submitExercise(request, getUserId(jwt));
+        ExerciseSubmissionResponse response = submissionService.submitExercise(request, JwtUser.userId(jwt));
         return ApiResponse.<ExerciseSubmissionResponse>builder()
                 .code(HttpStatus.OK.value())
                 .message("Nộp bài thành công")
@@ -68,7 +66,7 @@ public class ExerciseSubmissionController {
             @PathVariable("exerciseId") @Positive Long exerciseId,
             @Valid @RequestBody PreviewExerciseRequest request,
             @AuthenticationPrincipal Jwt jwt) {
-        ExerciseSubmissionResponse response = submissionService.previewExercise(exerciseId, request, getUserId(jwt));
+        ExerciseSubmissionResponse response = submissionService.previewExercise(exerciseId, request, JwtUser.userId(jwt));
         return ApiResponse.<ExerciseSubmissionResponse>builder()
                 .code(HttpStatus.OK.value())
                 .message("Chấm bài làm thử thành công")
@@ -85,7 +83,7 @@ public class ExerciseSubmissionController {
             @RequestParam(value = "size", defaultValue = "10") int size,
             @AuthenticationPrincipal Jwt jwt) {
         PageResponse<ExerciseSubmissionSummaryResponse> response =
-                submissionService.getMySubmissions(getUserId(jwt), exerciseId, page, size);
+                submissionService.getMySubmissions(JwtUser.userId(jwt), exerciseId, page, size);
         return ApiResponse.<PageResponse<ExerciseSubmissionSummaryResponse>>builder()
                 .code(HttpStatus.OK.value())
                 .message("Lấy lịch sử làm bài thành công")
@@ -97,7 +95,7 @@ public class ExerciseSubmissionController {
     @Operation(summary = "Thống kê các lượt làm bài đã chấm của học viên")
     @SecurityRequirement(name = "bearerAuth")
     public ApiResponse<ExerciseSubmissionStatisticsResponse> getMyStatistics(@AuthenticationPrincipal Jwt jwt) {
-        ExerciseSubmissionStatisticsResponse response = submissionService.getMyStatistics(getUserId(jwt));
+        ExerciseSubmissionStatisticsResponse response = submissionService.getMyStatistics(JwtUser.userId(jwt));
         return ApiResponse.<ExerciseSubmissionStatisticsResponse>builder()
                 .code(HttpStatus.OK.value())
                 .message("Lấy thống kê làm bài thành công")
@@ -110,22 +108,11 @@ public class ExerciseSubmissionController {
     @SecurityRequirement(name = "bearerAuth")
     public ApiResponse<ExerciseSubmissionResponse> getSubmission(
             @PathVariable("submissionId") @Positive Long submissionId, @AuthenticationPrincipal Jwt jwt) {
-        ExerciseSubmissionResponse response = submissionService.getSubmission(submissionId, getUserId(jwt));
+        ExerciseSubmissionResponse response = submissionService.getSubmission(submissionId, JwtUser.userId(jwt));
         return ApiResponse.<ExerciseSubmissionResponse>builder()
                 .code(HttpStatus.OK.value())
                 .message("Lấy kết quả làm bài thành công")
                 .data(response)
                 .build();
-    }
-
-    private Long getUserId(Jwt jwt) {
-        if (jwt == null) {
-            throw new AppException(ErrorCode.UNAUTHENTICATED);
-        }
-        try {
-            return Long.valueOf(jwt.getSubject());
-        } catch (NumberFormatException exception) {
-            throw new AppException(ErrorCode.UNAUTHENTICATED);
-        }
     }
 }

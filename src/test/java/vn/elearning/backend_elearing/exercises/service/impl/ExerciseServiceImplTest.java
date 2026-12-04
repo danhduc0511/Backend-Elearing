@@ -1,5 +1,7 @@
 package vn.elearning.backend_elearing.exercises.service.impl;
 
+import vn.elearning.backend_elearing.course.repository.CourseRepository;
+import vn.elearning.backend_elearing.exercises.service.ExerciseAccess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +24,8 @@ import vn.elearning.backend_elearing.exercises.enums.ExerciseType;
 import vn.elearning.backend_elearing.exercises.repository.ExerciseRepository;
 import vn.elearning.backend_elearing.exercises.repository.QuestionRepository;
 import vn.elearning.backend_elearing.exercises.service.QuestionRules;
+import vn.elearning.backend_elearing.exercises.mapper.QuestionMapper;
+import vn.elearning.backend_elearing.exercises.mapper.ExerciseMapper;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
 import java.math.BigDecimal;
@@ -39,10 +43,16 @@ class ExerciseServiceImplTest {
     private QuestionRepository questionRepository;
     @Spy
     private QuestionRules questionRules = new QuestionRules();
+    @Spy
+    private QuestionMapper questionMapper = new QuestionMapper();
+    @Spy
+    private ExerciseMapper exerciseMapper = new ExerciseMapper(new QuestionMapper());
     @Mock
     private LessonRepository lessonRepository;
-    @Mock
-    private UserRepository userRepository;
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final CourseRepository courseRepository = mock(CourseRepository.class);
+    @Spy
+    private ExerciseAccess exerciseAccess = new ExerciseAccess(userRepository, courseRepository);
     @InjectMocks
     private ExerciseServiceImpl service;
 

@@ -20,8 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
-import vn.elearning.backend_elearing.comon.exception.AppException;
-import vn.elearning.backend_elearing.comon.exception.ErrorCode;
+import vn.elearning.backend_elearing.exercises.dto.request.AddExerciseQuestionsRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.CreateExerciseRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.UpdateExerciseStatusRequest;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseDetailResponse;
@@ -44,7 +43,7 @@ public class ExerciseController {
     @SecurityRequirement(name = "bearerAuth")
     public ApiResponse<ExerciseDetailResponse> createExercise(
             @Valid @RequestBody CreateExerciseRequest request, @AuthenticationPrincipal Jwt jwt) {
-        ExerciseDetailResponse response = exerciseService.createExercise(request, getUserId(jwt));
+        ExerciseDetailResponse response = exerciseService.createExercise(request, JwtUser.userId(jwt));
         return ApiResponse.<ExerciseDetailResponse>builder()
                 .code(HttpStatus.CREATED.value())
                 .message("Tạo bài kiểm tra thành công")
@@ -68,7 +67,7 @@ public class ExerciseController {
             @RequestParam(defaultValue = "desc") String direction
     ) {
         return ApiResponse.success("Lấy danh sách bài kiểm tra thành công", exerciseService.getExercises(
-                getUserId(jwt), courseId, lessonId, status, exerciseType, difficulty,
+                JwtUser.userId(jwt), courseId, lessonId, status, exerciseType, difficulty,
                 page, size, sortBy, direction));
     }
 
@@ -77,7 +76,18 @@ public class ExerciseController {
     @SecurityRequirement(name = "bearerAuth")
     public ApiResponse<ExerciseDetailResponse> getExerciseDetail(
             @PathVariable("id") @Positive Long id, @AuthenticationPrincipal Jwt jwt) {
-        return ApiResponse.success("Lấy chi tiết bài kiểm tra thành công", exerciseService.getExerciseDetail(id, getUserId(jwt)));
+        return ApiResponse.success("Lấy chi tiết bài kiểm tra thành công", exerciseService.getExerciseDetail(id, JwtUser.userId(jwt)));
+    }
+
+    @PostMapping("/{id}/questions")
+    @Operation(summary = "Nối thêm câu từ ngân hàng vào cuối đề bản nháp")
+    @SecurityRequirement(name = "bearerAuth")
+    public ApiResponse<ExerciseDetailResponse> addQuestions(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody AddExerciseQuestionsRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Thêm câu hỏi vào bài kiểm tra thành công",
+                exerciseService.addQuestions(id, request, JwtUser.userId(jwt)));
     }
 
     @PatchMapping("/{id}/status")
@@ -87,17 +97,6 @@ public class ExerciseController {
             @PathVariable("id") Long id,
             @Valid @RequestBody UpdateExerciseStatusRequest request,
             @AuthenticationPrincipal Jwt jwt) {
-        return ApiResponse.success("Cập nhật trạng thái bài kiểm tra thành công", exerciseService.updateExerciseStatus(id, request, getUserId(jwt)));
-    }
-
-    private Long getUserId(Jwt jwt) {
-        if (jwt == null) {
-            throw new AppException(ErrorCode.UNAUTHENTICATED);
-        }
-        try {
-            return Long.valueOf(jwt.getSubject());
-        } catch (NumberFormatException exception) {
-            throw new AppException(ErrorCode.UNAUTHENTICATED);
-        }
+        return ApiResponse.success("Cập nhật trạng thái bài kiểm tra thành công", exerciseService.updateExerciseStatus(id, request, JwtUser.userId(jwt)));
     }
 }
