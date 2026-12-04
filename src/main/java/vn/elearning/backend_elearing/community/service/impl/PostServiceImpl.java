@@ -227,6 +227,7 @@ public class PostServiceImpl implements PostService {
                 .userId(post.getUser().getId())
                 .fullName(post.getUser().getFullName())
                 .userAvatar(post.getUser().getAvatarUrl())
+                .userRole(post.getUser().getRole() == null ? null : post.getUser().getRole().name())
                 .title(post.getTitle())
                 .content(post.getContent())
                 .linkUrl(post.getLinkUrl())

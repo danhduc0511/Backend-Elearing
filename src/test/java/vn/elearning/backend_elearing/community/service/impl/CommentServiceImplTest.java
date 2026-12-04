@@ -10,6 +10,7 @@ import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.repository.LessonRepository;
 import vn.elearning.backend_elearing.user.entity.User;
+import vn.elearning.backend_elearing.user.enums.UserRole;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
 import java.time.Instant;
@@ -31,7 +32,7 @@ class CommentServiceImplTest {
     private CommentServiceImpl service;
 
     private final User author = User.builder().id(42L).fullName("Student").avatarUrl("a.png").build();
-    private final User other = User.builder().id(99L).fullName("Other").build();
+    private final User other = User.builder().id(99L).fullName("Other").role(UserRole.TEACHER).build();
 
     @BeforeEach
     void setUp() {
@@ -54,6 +55,8 @@ class CommentServiceImplTest {
         CommentResponse first = comments.get(0);
         assertEquals(42L, first.userId());
         assertEquals("a.png", first.userAvatar());
+        assertEquals("STUDENT", first.userRole());
+        assertEquals("TEACHER", first.replies().get(0).userRole());
         assertNull(first.parentId());
         assertEquals(3L, first.replies().get(0).id());
         assertEquals(1L, first.replies().get(0).parentId());

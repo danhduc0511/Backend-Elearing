@@ -152,6 +152,7 @@ public class CommentServiceImpl implements CommentService {
                 .userId(comment.getUser().getId())
                 .fullName(comment.getUser().getFullName())
                 .userAvatar(comment.getUser().getAvatarUrl())
+                .userRole(comment.getUser().getRole() == null ? null : comment.getUser().getRole().name())
                 .parentId(comment.getParent() == null ? null : comment.getParent().getId())
                 .content(comment.getContent())
                 .createdAt(comment.getCreatedAt())

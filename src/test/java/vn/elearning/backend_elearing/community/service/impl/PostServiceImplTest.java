@@ -82,6 +82,7 @@ class PostServiceImplTest {
 
         PostResponse response = page.content().get(0);
         assertEquals("a.png", response.userAvatar());
+        assertEquals("STUDENT", response.userRole());
         assertEquals(Instant.parse("2026-12-01T00:00:00Z"), response.createdAt());
         assertEquals(5L, response.upvoteCount());
         assertEquals(2L, response.commentCount());

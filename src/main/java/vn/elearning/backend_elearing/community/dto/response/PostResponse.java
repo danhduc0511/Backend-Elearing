@@ -11,6 +11,7 @@ public record PostResponse(
         Long userId,
         String fullName,
         String userAvatar,
+        String userRole, // STUDENT / TEACHER / ADMIN
         String title,
         String content,
         String linkUrl,

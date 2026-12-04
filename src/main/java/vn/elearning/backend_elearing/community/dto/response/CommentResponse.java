@@ -11,6 +11,7 @@ public record CommentResponse(
         Long userId,
         String fullName,
         String userAvatar,
+        String userRole, // STUDENT / TEACHER / ADMIN
         Long parentId,
         String content,
         Instant createdAt,
