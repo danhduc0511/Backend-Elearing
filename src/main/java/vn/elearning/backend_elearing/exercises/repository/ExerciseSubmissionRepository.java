@@ -10,6 +10,7 @@ import vn.elearning.backend_elearing.exercises.entity.ExerciseSubmission;
 import vn.elearning.backend_elearing.exercises.enums.GradingStatus;
 import vn.elearning.backend_elearing.exercises.enums.SubmissionStatus;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -42,4 +43,17 @@ public interface ExerciseSubmissionRepository extends JpaRepository<ExerciseSubm
     SubmissionStatistics getStatistics(@Param("userId") Long userId,
                                        @Param("status") SubmissionStatus status,
                                        @Param("gradingStatus") GradingStatus gradingStatus);
+
+    // Lượt theo trạng thái của học viên, nạp sẵn đề → bài học → chương → khóa (dùng cho cá nhân hóa)
+    @Query("""
+            SELECT s FROM ExerciseSubmission s
+            JOIN FETCH s.exercise e
+            JOIN FETCH e.lesson l
+            JOIN FETCH l.chapter ch
+            JOIN FETCH ch.course
+            WHERE s.user.id = :userId AND s.status = :status AND s.gradingStatus = :gradingStatus
+            """)
+    List<ExerciseSubmission> findWithLessonByUser(@Param("userId") Long userId,
+                                                  @Param("status") SubmissionStatus status,
+                                                  @Param("gradingStatus") GradingStatus gradingStatus);
 }

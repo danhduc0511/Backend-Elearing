@@ -6,6 +6,9 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.elearning.backend_elearing.course.entity.LessonProgress;
 
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -20,4 +23,17 @@ public interface LessonProgressRepository extends JpaRepository<LessonProgress, 
                      AND lp.user.id = :userId
             """)
     long countCompletedLessons(@Param("userId") Long userId, @Param("courseId") Long courseId);
+
+    // Số bài hoàn thành từ một mốc thời gian (mục tiêu tuần)
+    long countByUser_IdAndIsCompletedTrueAndUpdatedAtGreaterThanEqual(Long userId, Instant since);
+
+    // Tiến độ của học viên trong các khóa, nạp sẵn bài học và chương
+    @Query("""
+                SELECT lp FROM LessonProgress lp
+                JOIN FETCH lp.lesson l
+                JOIN FETCH l.chapter ch
+                WHERE lp.user.id = :userId AND ch.course.id IN :courseIds
+            """)
+    List<LessonProgress> findByUserInCourses(@Param("userId") Long userId,
+                                             @Param("courseIds") Collection<Long> courseIds);
 }

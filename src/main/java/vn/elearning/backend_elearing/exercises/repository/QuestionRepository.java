@@ -79,6 +79,16 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             """)
     List<ExerciseCount> countExercisesByQuestionIds(@Param("questionIds") Collection<Long> questionIds);
 
+    // Tag của nhiều câu, kể cả câu đã xóa mềm (bài nộp cũ vẫn trỏ tới)
+    @Query("SELECT q.id AS id, q.tag AS tag FROM Question q WHERE q.id IN :ids")
+    List<QuestionTag> findTagsByIds(@Param("ids") Collection<Long> ids);
+
+    interface QuestionTag {
+        Long getId();
+
+        String getTag();
+    }
+
     interface ExerciseCount {
         Long getQuestionId();
 
