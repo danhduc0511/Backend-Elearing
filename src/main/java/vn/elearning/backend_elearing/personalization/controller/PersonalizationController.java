@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,10 +18,12 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.comon.util.JwtUser;
 import vn.elearning.backend_elearing.personalization.dto.request.UpdateLearningProfileRequest;
+import vn.elearning.backend_elearing.personalization.dto.response.AdviceResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.LearningProfileResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.RoadmapResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.WeakTopicsResponse;
+import vn.elearning.backend_elearing.personalization.service.LearningAdviceService;
 import vn.elearning.backend_elearing.personalization.service.LearningProfileService;
 import vn.elearning.backend_elearing.personalization.service.PersonalizationService;
 
@@ -32,6 +35,7 @@ public class PersonalizationController {
 
     private final LearningProfileService learningProfileService;
     private final PersonalizationService personalizationService;
+    private final LearningAdviceService learningAdviceService;
 
     @GetMapping("/profile")
     @Operation(summary = "Lấy hồ sơ học tập; chưa có thì trả mặc định (isDefault = true)")
@@ -65,6 +69,17 @@ public class PersonalizationController {
     ) {
         return ApiResponse.success("Lấy lộ trình khóa học thành công",
                 personalizationService.getRoadmap(JwtUser.userId(jwt), courseId));
+    }
+
+    @PostMapping("/advice")
+    @Operation(summary = "Lời khuyên AI; trả bản đã lưu nếu tạo chưa quá 24h, refresh = true để tạo lại")
+    public ApiResponse<AdviceResponse> getAdvice(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(value = "courseId", required = false) @Positive Long courseId,
+            @RequestParam(value = "refresh", defaultValue = "false") boolean refresh
+    ) {
+        return ApiResponse.success("Lấy lời khuyên học tập thành công",
+                learningAdviceService.getAdvice(JwtUser.userId(jwt), courseId, refresh));
     }
 
     @PutMapping("/profile")

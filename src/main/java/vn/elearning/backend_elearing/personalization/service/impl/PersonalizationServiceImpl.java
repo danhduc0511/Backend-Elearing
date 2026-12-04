@@ -34,6 +34,8 @@ import vn.elearning.backend_elearing.personalization.entity.LearningProfile;
 import vn.elearning.backend_elearing.personalization.enums.LessonStatus;
 import vn.elearning.backend_elearing.personalization.enums.MasteryLevel;
 import vn.elearning.backend_elearing.personalization.repository.LearningProfileRepository;
+import vn.elearning.backend_elearing.personalization.service.LearningSnapshot;
+import vn.elearning.backend_elearing.personalization.service.LearningSnapshot.CourseProgress;
 import vn.elearning.backend_elearing.personalization.service.MasteryCalculator;
 import vn.elearning.backend_elearing.personalization.service.MasteryCalculator.GradedAttempt;
 import vn.elearning.backend_elearing.personalization.service.MasteryCalculator.LessonMastery;
@@ -92,11 +94,7 @@ public class PersonalizationServiceImpl implements PersonalizationService {
     @Override
     @Transactional(readOnly = true)
     public RoadmapResponse getRoadmap(Long userId, Long courseId) {
-        Course course = courseRepository.findById(courseId)
-                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
-        if (!enrollmentRepository.existsByUserIdAndCourseId(userId, courseId)) {
-            throw new AppException(ErrorCode.PERSONALIZATION_NOT_ENROLLED);
-        }
+        Course course = requireEnrolledCourse(userId, courseId);
 
         CourseInfo info = courseInfo(course, lessonRepository.findOrderedByCourseIds(List.of(courseId)));
         Map<Long, Progress> progress = progressOf(userId, List.of(courseId));
@@ -133,10 +131,9 @@ public class PersonalizationServiceImpl implements PersonalizationService {
         LearningProfile profile = learningProfileRepository.findByUser_Id(userId).orElse(null);
         MasteryReport report = masteryReport(userId, null);
 
-        List<Course> courses = enrollmentRepository.findWithCourseByUser(userId, EnrollmentStatus.ACTIVE)
-                .stream().map(Enrollment::getCourseId).toList();
-        List<NextStep> steps = courses.isEmpty() ? List.of()
-                : nextSteps(userId, courses, report, preferences(profile));
+        List<CourseInfo> infos = courseInfos(activeCourses(userId));
+        Map<Long, Progress> progress = progressOf(userId, courseIdsOf(infos));
+        List<NextStep> steps = nextSteps(userId, infos, progress, report, preferences(profile));
 
         List<TopicMastery> weakTopics = report.topics().stream()
                 .filter(t -> t.level() == MasteryLevel.WEAK)
@@ -146,16 +143,80 @@ public class PersonalizationServiceImpl implements PersonalizationService {
                 steps.stream().limit(OVERVIEW_STEPS).toList(), weakTopics);
     }
 
-    private List<NextStep> nextSteps(Long userId, List<Course> courses, MasteryReport report,
-                                     Preferences preferences) {
+    @Override
+    @Transactional(readOnly = true)
+    public LearningSnapshot getLearningSnapshot(Long userId, Long courseId) {
+        List<Course> courses = courseId == null
+                ? activeCourses(userId)
+                : List.of(requireEnrolledCourse(userId, courseId));
+        LearningProfile profile = learningProfileRepository.findByUser_Id(userId).orElse(null);
+        MasteryReport report = masteryReport(userId, courseId);
+
+        List<CourseInfo> infos = courseInfos(courses);
+        Map<Long, Progress> progress = progressOf(userId, courseIdsOf(infos));
+        List<CourseProgress> courseProgress = infos.stream().map(info -> {
+            int started = 0;
+            int completed = 0;
+            for (LessonInfo lesson : info.lessons()) {
+                Progress p = progress.get(lesson.lessonId());
+                if (p != null) {
+                    started++;
+                    if (p.completed()) {
+                        completed++;
+                    }
+                }
+            }
+            return new CourseProgress(info.courseId(), info.title(), info.lessons().size(), started, completed);
+        }).toList();
+
+        List<NextStep> steps = nextSteps(userId, infos, progress, report, preferences(profile));
+        return new LearningSnapshot(courseId,
+                profile == null ? LearningProfile.DEFAULT_LEVEL : profile.getTargetLevel(),
+                weeklyGoal(userId, profile),
+                courseProgress,
+                report.topics(),
+                report.lessons(),
+                steps.stream().limit(OVERVIEW_STEPS).toList());
+    }
+
+    private Course requireEnrolledCourse(Long userId, Long courseId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+        if (!enrollmentRepository.existsByUserIdAndCourseId(userId, courseId)) {
+            throw new AppException(ErrorCode.PERSONALIZATION_NOT_ENROLLED);
+        }
+        return course;
+    }
+
+    private List<Course> activeCourses(Long userId) {
+        return enrollmentRepository.findWithCourseByUser(userId, EnrollmentStatus.ACTIVE)
+                .stream().map(Enrollment::getCourseId).toList();
+    }
+
+    // Kèm danh sách bài đã xếp theo lộ trình, một query cho mọi khóa
+    private List<CourseInfo> courseInfos(List<Course> courses) {
+        if (courses.isEmpty()) {
+            return List.of();
+        }
         List<Long> courseIds = courses.stream().map(Course::getId).toList();
         Map<Long, List<Lesson>> lessonsByCourse = lessonRepository.findOrderedByCourseIds(courseIds).stream()
                 .collect(Collectors.groupingBy(l -> l.getChapter().getCourse().getId(),
                         LinkedHashMap::new, Collectors.toList()));
-        List<CourseInfo> infos = courses.stream()
+        return courses.stream()
                 .map(c -> courseInfo(c, lessonsByCourse.getOrDefault(c.getId(), List.of())))
                 .toList();
+    }
 
+    private static List<Long> courseIdsOf(List<CourseInfo> infos) {
+        return infos.stream().map(CourseInfo::courseId).toList();
+    }
+
+    private List<NextStep> nextSteps(Long userId, List<CourseInfo> infos, Map<Long, Progress> progress,
+                                     MasteryReport report, Preferences preferences) {
+        if (infos.isEmpty()) {
+            return List.of();
+        }
+        List<Long> courseIds = courseIdsOf(infos);
         Set<Long> attempted = exerciseSubmissionRepository
                 .findExerciseIdsByUserAndStatus(userId, SubmissionStatus.COMPLETED);
         List<Practice> practices = exerciseRepository
@@ -164,7 +225,7 @@ public class PersonalizationServiceImpl implements PersonalizationService {
                 .map(e -> new Practice(e.getId(), e.getTitle(), e.getLesson().getId()))
                 .toList();
 
-        return NextStepPlanner.plan(infos, progressOf(userId, courseIds), weakLessons(report),
+        return NextStepPlanner.plan(infos, progress, weakLessons(report),
                 practices, preferences);
     }
 

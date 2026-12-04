@@ -63,6 +63,7 @@ public enum ErrorCode {
 
     PROFILE_CATEGORY_INVALID(8000, "Danh mục quan tâm không tồn tại hoặc không phải danh mục khóa học", HttpStatus.BAD_REQUEST),
     PERSONALIZATION_NOT_ENROLLED(8001, "Bạn chưa đăng ký khóa học này", HttpStatus.FORBIDDEN),
+    ADVICE_AI_UNAVAILABLE(8002, "AI tạm thời không tạo được lời khuyên, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
     ;
     private final int code;
     private final String message;
