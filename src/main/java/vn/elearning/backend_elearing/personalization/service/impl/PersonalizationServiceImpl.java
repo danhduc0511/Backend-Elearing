@@ -3,23 +3,62 @@ package vn.elearning.backend_elearing.personalization.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.elearning.backend_elearing.comon.exception.AppException;
+import vn.elearning.backend_elearing.comon.exception.ErrorCode;
+import vn.elearning.backend_elearing.course.entity.Category;
 import vn.elearning.backend_elearing.course.entity.Course;
+import vn.elearning.backend_elearing.course.entity.Enrollment;
 import vn.elearning.backend_elearing.course.entity.Lesson;
+import vn.elearning.backend_elearing.course.entity.LessonProgress;
+import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
+import vn.elearning.backend_elearing.course.repository.CourseRepository;
+import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
+import vn.elearning.backend_elearing.course.repository.LessonProgressRepository;
+import vn.elearning.backend_elearing.course.repository.LessonRepository;
 import vn.elearning.backend_elearing.exercises.entity.ExerciseSubmission;
 import vn.elearning.backend_elearing.exercises.entity.SubmissionSnapshot.SnapshotQuestion;
+import vn.elearning.backend_elearing.exercises.enums.ExerciseStatus;
 import vn.elearning.backend_elearing.exercises.enums.GradingStatus;
 import vn.elearning.backend_elearing.exercises.enums.SubmissionStatus;
+import vn.elearning.backend_elearing.exercises.repository.ExerciseRepository;
 import vn.elearning.backend_elearing.exercises.repository.ExerciseSubmissionRepository;
 import vn.elearning.backend_elearing.exercises.repository.QuestionRepository;
+import vn.elearning.backend_elearing.personalization.config.PersonalizationConfig;
+import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse;
+import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse.WeeklyGoal;
+import vn.elearning.backend_elearing.personalization.dto.response.RoadmapResponse;
+import vn.elearning.backend_elearing.personalization.dto.response.RoadmapResponse.ChapterItem;
+import vn.elearning.backend_elearing.personalization.dto.response.RoadmapResponse.LessonItem;
 import vn.elearning.backend_elearing.personalization.dto.response.WeakTopicsResponse;
+import vn.elearning.backend_elearing.personalization.entity.LearningProfile;
+import vn.elearning.backend_elearing.personalization.enums.LessonStatus;
+import vn.elearning.backend_elearing.personalization.enums.MasteryLevel;
+import vn.elearning.backend_elearing.personalization.repository.LearningProfileRepository;
 import vn.elearning.backend_elearing.personalization.service.MasteryCalculator;
 import vn.elearning.backend_elearing.personalization.service.MasteryCalculator.GradedAttempt;
+import vn.elearning.backend_elearing.personalization.service.MasteryCalculator.LessonMastery;
 import vn.elearning.backend_elearing.personalization.service.MasteryCalculator.MasteryReport;
 import vn.elearning.backend_elearing.personalization.service.MasteryCalculator.QuestionScore;
+import vn.elearning.backend_elearing.personalization.service.MasteryCalculator.TopicMastery;
+import vn.elearning.backend_elearing.personalization.service.NextStepPlanner;
+import vn.elearning.backend_elearing.personalization.service.NextStepPlanner.CourseInfo;
+import vn.elearning.backend_elearing.personalization.service.NextStepPlanner.LessonInfo;
+import vn.elearning.backend_elearing.personalization.service.NextStepPlanner.NextStep;
+import vn.elearning.backend_elearing.personalization.service.NextStepPlanner.Practice;
+import vn.elearning.backend_elearing.personalization.service.NextStepPlanner.Preferences;
+import vn.elearning.backend_elearing.personalization.service.NextStepPlanner.Progress;
 import vn.elearning.backend_elearing.personalization.service.PersonalizationService;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -30,14 +69,151 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PersonalizationServiceImpl implements PersonalizationService {
 
+    static final int OVERVIEW_STEPS = 5;
+    static final int OVERVIEW_WEAK_TOPICS = 3;
+
     private final ExerciseSubmissionRepository exerciseSubmissionRepository;
     private final QuestionRepository questionRepository;
+    private final ExerciseRepository exerciseRepository;
+    private final CourseRepository courseRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final LessonRepository lessonRepository;
+    private final LessonProgressRepository lessonProgressRepository;
+    private final LearningProfileRepository learningProfileRepository;
+    private final Clock clock;
 
     @Override
     @Transactional(readOnly = true)
     public WeakTopicsResponse getWeakTopics(Long userId, Long courseId) {
         MasteryReport report = masteryReport(userId, courseId);
         return new WeakTopicsResponse(report.topics(), report.lessons());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public RoadmapResponse getRoadmap(Long userId, Long courseId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+        if (!enrollmentRepository.existsByUserIdAndCourseId(userId, courseId)) {
+            throw new AppException(ErrorCode.PERSONALIZATION_NOT_ENROLLED);
+        }
+
+        CourseInfo info = courseInfo(course, lessonRepository.findOrderedByCourseIds(List.of(courseId)));
+        Map<Long, Progress> progress = progressOf(userId, List.of(courseId));
+        Set<Long> weakLessonIds = weakLessons(masteryReport(userId, courseId)).keySet();
+        Map<Long, LessonStatus> statuses = NextStepPlanner.lessonStatuses(info, progress, weakLessonIds);
+
+        // Gom bài theo chương, giữ thứ tự lộ trình
+        Map<Long, ChapterItem> chapters = new LinkedHashMap<>();
+        for (LessonInfo lesson : info.lessons()) {
+            chapters.computeIfAbsent(lesson.chapterId(),
+                            id -> new ChapterItem(id, lesson.chapterName(), new ArrayList<>()))
+                    .lessons().add(new LessonItem(lesson.lessonId(), lesson.lessonName(),
+                            statuses.get(lesson.lessonId())));
+        }
+
+        int total = info.lessons().size();
+        int completed = (int) info.lessons().stream()
+                .map(l -> progress.get(l.lessonId()))
+                .filter(p -> p != null && p.completed())
+                .count();
+        return RoadmapResponse.builder()
+                .courseId(course.getId())
+                .courseTitle(course.getTitle())
+                .totalLessons(total)
+                .completedLessons(completed)
+                .progressPercent(total == 0 ? 0 : Math.round(completed * 1000.0 / total) / 10.0)
+                .chapters(List.copyOf(chapters.values()))
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OverviewResponse getOverview(Long userId) {
+        LearningProfile profile = learningProfileRepository.findByUser_Id(userId).orElse(null);
+        MasteryReport report = masteryReport(userId, null);
+
+        List<Course> courses = enrollmentRepository.findWithCourseByUser(userId, EnrollmentStatus.ACTIVE)
+                .stream().map(Enrollment::getCourseId).toList();
+        List<NextStep> steps = courses.isEmpty() ? List.of()
+                : nextSteps(userId, courses, report, preferences(profile));
+
+        List<TopicMastery> weakTopics = report.topics().stream()
+                .filter(t -> t.level() == MasteryLevel.WEAK)
+                .limit(OVERVIEW_WEAK_TOPICS)
+                .toList();
+        return new OverviewResponse(weeklyGoal(userId, profile),
+                steps.stream().limit(OVERVIEW_STEPS).toList(), weakTopics);
+    }
+
+    private List<NextStep> nextSteps(Long userId, List<Course> courses, MasteryReport report,
+                                     Preferences preferences) {
+        List<Long> courseIds = courses.stream().map(Course::getId).toList();
+        Map<Long, List<Lesson>> lessonsByCourse = lessonRepository.findOrderedByCourseIds(courseIds).stream()
+                .collect(Collectors.groupingBy(l -> l.getChapter().getCourse().getId(),
+                        LinkedHashMap::new, Collectors.toList()));
+        List<CourseInfo> infos = courses.stream()
+                .map(c -> courseInfo(c, lessonsByCourse.getOrDefault(c.getId(), List.of())))
+                .toList();
+
+        Set<Long> attempted = exerciseSubmissionRepository
+                .findExerciseIdsByUserAndStatus(userId, SubmissionStatus.COMPLETED);
+        List<Practice> practices = exerciseRepository
+                .findWithLessonByCourseIds(courseIds, ExerciseStatus.PUBLISHED).stream()
+                .filter(e -> !attempted.contains(e.getId()))
+                .map(e -> new Practice(e.getId(), e.getTitle(), e.getLesson().getId()))
+                .toList();
+
+        return NextStepPlanner.plan(infos, progressOf(userId, courseIds), weakLessons(report),
+                practices, preferences);
+    }
+
+    // Số bài hoàn thành từ 00:00 thứ Hai tuần này, giờ Việt Nam
+    private WeeklyGoal weeklyGoal(Long userId, LearningProfile profile) {
+        Instant weekStart = LocalDate.now(clock)
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                .atStartOfDay(PersonalizationConfig.ZONE)
+                .toInstant();
+        long completed = lessonProgressRepository
+                .countByUser_IdAndIsCompletedTrueAndUpdatedAtGreaterThanEqual(userId, weekStart);
+        int goal = profile == null ? LearningProfile.DEFAULT_WEEKLY_GOAL : profile.getWeeklyLessonGoal();
+        int percent = (int) Math.min(100, Math.round(completed * 100.0 / goal));
+        return new WeeklyGoal(completed, goal, percent);
+    }
+
+    private static Preferences preferences(LearningProfile profile) {
+        if (profile == null) {
+            return new Preferences(Set.of(), LearningProfile.DEFAULT_LEVEL);
+        }
+        Set<Long> categoryIds = profile.getCategories().stream()
+                .map(Category::getId)
+                .collect(Collectors.toSet());
+        return new Preferences(categoryIds, profile.getTargetLevel());
+    }
+
+    private static CourseInfo courseInfo(Course course, List<Lesson> orderedLessons) {
+        List<LessonInfo> lessons = orderedLessons.stream()
+                .map(l -> new LessonInfo(l.getId(), l.getLessonName(),
+                        l.getChapter().getId(), l.getChapter().getChapterName()))
+                .toList();
+        Long categoryId = course.getCategory() == null ? null : course.getCategory().getId();
+        return new CourseInfo(course.getId(), course.getTitle(), categoryId, course.getCourseLevel(), lessons);
+    }
+
+    private Map<Long, Progress> progressOf(Long userId, Collection<Long> courseIds) {
+        Map<Long, Progress> progress = new HashMap<>();
+        for (LessonProgress p : lessonProgressRepository.findByUserInCourses(userId, courseIds)) {
+            progress.put(p.getLesson().getId(),
+                    new Progress(Boolean.TRUE.equals(p.getIsCompleted()), p.getUpdatedAt()));
+        }
+        return progress;
+    }
+
+    // lessonId → tỉ lệ đạt của các bài ở mức WEAK
+    private static Map<Long, Double> weakLessons(MasteryReport report) {
+        return report.lessons().stream()
+                .filter(l -> l.level() == MasteryLevel.WEAK)
+                .collect(Collectors.toMap(LessonMastery::lessonId, LessonMastery::ratio, (a, b) -> a));
     }
 
     // Đọc các lượt đã chấm, tra tag câu hỏi rồi giao cho MasteryCalculator

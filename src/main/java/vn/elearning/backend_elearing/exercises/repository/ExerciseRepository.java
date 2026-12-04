@@ -21,6 +21,15 @@ import java.util.Optional;
 @Repository
 public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
 
+    // Bài tập theo trạng thái trong các khóa, nạp sẵn bài học (dùng cho cá nhân hóa)
+    @Query("""
+            SELECT e FROM Exercise e
+            JOIN FETCH e.lesson l
+            WHERE l.chapter.course.id IN :courseIds AND e.status = :status
+            """)
+    List<Exercise> findWithLessonByCourseIds(@Param("courseIds") Collection<Long> courseIds,
+                                             @Param("status") ExerciseStatus status);
+
     // Lọc đề trong các khóa của giảng viên teacherId theo các tham số tùy chọn.
     // Fetch join bài học → chương → khóa học trong cùng query (chỉ quan hệ ManyToOne nên phân trang vẫn chạy ở DB);
     // countQuery riêng để câu đếm không phải fetch.

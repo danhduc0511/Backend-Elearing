@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,6 +18,8 @@ import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.comon.util.JwtUser;
 import vn.elearning.backend_elearing.personalization.dto.request.UpdateLearningProfileRequest;
 import vn.elearning.backend_elearing.personalization.dto.response.LearningProfileResponse;
+import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse;
+import vn.elearning.backend_elearing.personalization.dto.response.RoadmapResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.WeakTopicsResponse;
 import vn.elearning.backend_elearing.personalization.service.LearningProfileService;
 import vn.elearning.backend_elearing.personalization.service.PersonalizationService;
@@ -45,6 +48,23 @@ public class PersonalizationController {
     ) {
         return ApiResponse.success("Lấy phần yếu thành công",
                 personalizationService.getWeakTopics(JwtUser.userId(jwt), courseId));
+    }
+
+    @GetMapping("/overview")
+    @Operation(summary = "Mục tiêu tuần, top 5 bước tiếp theo và top 3 chủ đề yếu")
+    public ApiResponse<OverviewResponse> getOverview(@AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Lấy tổng quan học tập thành công",
+                personalizationService.getOverview(JwtUser.userId(jwt)));
+    }
+
+    @GetMapping("/courses/{courseId}/roadmap")
+    @Operation(summary = "Lộ trình một khóa đã đăng ký: trạng thái từng bài")
+    public ApiResponse<RoadmapResponse> getRoadmap(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable("courseId") @Positive Long courseId
+    ) {
+        return ApiResponse.success("Lấy lộ trình khóa học thành công",
+                personalizationService.getRoadmap(JwtUser.userId(jwt), courseId));
     }
 
     @PutMapping("/profile")

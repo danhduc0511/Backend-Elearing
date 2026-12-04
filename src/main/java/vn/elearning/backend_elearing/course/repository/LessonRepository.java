@@ -14,6 +14,15 @@ import java.util.Optional;
 
 @Repository
 public interface LessonRepository extends JpaRepository<Lesson, Long> {
+
+    // Mọi bài của các khóa, xếp theo khóa → thứ tự chương → thứ tự bài (dùng cho lộ trình)
+    @Query("""
+            SELECT l FROM Lesson l
+            JOIN FETCH l.chapter ch
+            WHERE ch.course.id IN :courseIds
+            ORDER BY ch.course.id, ch.orderIndex, ch.id, l.orderIndex, l.id
+            """)
+    List<Lesson> findOrderedByCourseIds(@Param("courseIds") Collection<Long> courseIds);
     long countByChapterId(Long chapterId);
     List<Lesson> findByChapterId(Long chapterId);
 
