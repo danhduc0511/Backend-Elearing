@@ -36,4 +36,12 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     @Query("SELECT e.courseId.id, COUNT(e) FROM Enrollment e WHERE e.courseId.id IN :courseIds GROUP BY e.courseId.id")
     List<Object[]> countGroupByCourseIds(@Param("courseIds") Collection<Long> courseIds);
+
+    // Đếm số khóa đã đăng ký (bỏ lượt đã hủy) theo từng học viên: mỗi phần tử là [userId, count]
+    @Query("""
+            SELECT e.userId.id, COUNT(e) FROM Enrollment e
+            WHERE e.userId.id IN :userIds AND e.status <> vn.elearning.backend_elearing.course.enums.EnrollmentStatus.CANCELLED
+            GROUP BY e.userId.id
+            """)
+    List<Object[]> countActiveGroupByUserIds(@Param("userIds") Collection<Long> userIds);
 }
