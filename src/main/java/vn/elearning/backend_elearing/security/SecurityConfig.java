@@ -69,8 +69,11 @@ public class SecurityConfig {
                                         "/api/v1/auth/refresh",
                                         "/api/v1/users/create"
                                 ).permitAll()
+                                // Toàn bộ API quản trị chỉ dành cho tài khoản ADMIN; vai trò khác nhận 403.
+                                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                                 .anyRequest().authenticated()
                         )
+                .exceptionHandling(ex -> ex.accessDeniedHandler(new CustomAccessDeniedHandler()))
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .jwt(jwt -> jwt.decoder(jwtDecoder())

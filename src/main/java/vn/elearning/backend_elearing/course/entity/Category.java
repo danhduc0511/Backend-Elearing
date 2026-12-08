@@ -2,6 +2,7 @@ package vn.elearning.backend_elearing.course.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import vn.elearning.backend_elearing.comon.entity.BaseEntity;
 import vn.elearning.backend_elearing.course.enums.CategoryType;
 
 import java.util.List;
@@ -13,7 +14,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class Category {
+public class Category extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false, updatable = false)
@@ -28,6 +29,11 @@ public class Category {
     @Builder.Default
     @Enumerated(EnumType.STRING)
     private CategoryType categoryType = CategoryType.COURSE;
+
+    // Danh mục nổi bật do admin bật/tắt
+    @Builder.Default
+    @Column(name = "featured", nullable = false)
+    private boolean featured = false;
 
     @OneToMany(mappedBy = "category", fetch = FetchType.LAZY,
             cascade = CascadeType.ALL, orphanRemoval = true)
