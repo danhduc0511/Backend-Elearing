@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import vn.elearning.backend_elearing.blog.entity.Article;
 import vn.elearning.backend_elearing.blog.enums.ArticleStatus;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -27,6 +28,12 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, JpaSpec
     Optional<Article> findWithDetailsById(Long id);
 
     long countByAuthor_Id(Long authorId);
+
+    long countByCategory_Id(Long categoryId);
+
+    // Đếm số bài viết theo từng danh mục: mỗi phần tử là [categoryId, count]
+    @Query("SELECT a.category.id, COUNT(a) FROM Article a GROUP BY a.category.id")
+    List<Object[]> countGroupByCategory();
 
     long countByAuthor_IdAndStatus(Long authorId, ArticleStatus status);
 
