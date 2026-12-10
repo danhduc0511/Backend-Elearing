@@ -5,6 +5,6 @@ import vn.elearning.backend_elearing.user.enums.UserStatus;
 
 /** Khóa (INACTIVE) hoặc mở khóa (ACTIVE) tài khoản. */
 public record UpdateUserStatusRequest(
-        @NotNull(message = "Status is required")
+        @NotNull(message = "Trạng thái không được để trống")
         UserStatus status
 ) {}
