@@ -28,6 +28,8 @@ public enum ErrorCode {
     LESSON_NOT_FOUND(2004, "Không tìm thấy bài học", HttpStatus.NOT_FOUND),
     COURSE_NOT_PUBLISHED(2005, "Khóa học chưa được xuất bản", HttpStatus.BAD_REQUEST),
     ALREADY_ENROLLED(2006, "Bạn đã đăng ký khóa học này", HttpStatus.CONFLICT),
+    COURSE_REVIEW_INVALID_STATUS(2007, "Chỉ gửi duyệt được khóa học ở trạng thái nháp hoặc đã ẩn", HttpStatus.CONFLICT),
+    COURSE_REVIEW_NO_LESSON(2008, "Khóa học cần có ít nhất một bài học trước khi gửi duyệt", HttpStatus.BAD_REQUEST),
 
     HASHTAG_ALREADY_EXISTS(3000, "Hashtag đã tồn tại", HttpStatus.CONFLICT),
     POST_NOT_FOUND(3001, "Không tìm thấy bài viết", HttpStatus.NOT_FOUND),
@@ -67,6 +69,8 @@ public enum ErrorCode {
 
     ADMIN_CANNOT_MODIFY_SELF(9000, "Không thể tự khóa hoặc tự đổi vai trò tài khoản của chính mình", HttpStatus.BAD_REQUEST),
     ADMIN_TEACHER_HAS_COURSES(9001, "Giảng viên đang phụ trách khóa học, không thể đổi sang vai trò khác", HttpStatus.CONFLICT),
+    ADMIN_COURSE_NOT_PENDING(9002, "Khóa học không ở trạng thái chờ duyệt", HttpStatus.CONFLICT),
+    ADMIN_CATEGORY_IN_USE(9003, "Danh mục đang có khóa học hoặc bài viết, không thể xóa", HttpStatus.CONFLICT),
     ;
     private final int code;
     private final String message;

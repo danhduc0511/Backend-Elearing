@@ -24,6 +24,7 @@ import vn.elearning.backend_elearing.comon.service.FileService;
 import vn.elearning.backend_elearing.auth.service.impl.JwtServiceImpl;
 import vn.elearning.backend_elearing.comon.exception.GlobalExceptionHandler;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
+import vn.elearning.backend_elearing.course.service.CourseReviewService;
 import vn.elearning.backend_elearing.course.entity.*;
 import vn.elearning.backend_elearing.course.enums.*;
 import vn.elearning.backend_elearing.course.repository.*;
@@ -390,5 +391,6 @@ class CourseModuleApiTest {
         @Bean UserRepository users() { return mock(UserRepository.class); }
         @Bean UserDetailsService userDetailsService() { return mock(UserDetailsService.class); }
         @Bean FileService fileService() { return mock(FileService.class); }
+        @Bean CourseReviewService courseReviewService() { return mock(CourseReviewService.class); }
     }
 }

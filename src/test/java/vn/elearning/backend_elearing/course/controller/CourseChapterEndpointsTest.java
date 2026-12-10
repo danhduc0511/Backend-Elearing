@@ -26,6 +26,7 @@ import vn.elearning.backend_elearing.course.dto.request.UpdateCourseRequest;
 import vn.elearning.backend_elearing.course.dto.response.ChapterResponse;
 import vn.elearning.backend_elearing.course.dto.response.CourseDetailResponse;
 import vn.elearning.backend_elearing.course.service.ChapterService;
+import vn.elearning.backend_elearing.course.service.CourseReviewService;
 import vn.elearning.backend_elearing.course.service.CourseService;
 import vn.elearning.backend_elearing.security.SecurityConfig;
 
@@ -211,6 +212,11 @@ class CourseChapterEndpointsTest {
         @Bean
         CourseService courseService() {
             return mock(CourseService.class);
+        }
+
+        @Bean
+        CourseReviewService courseReviewService() {
+            return mock(CourseReviewService.class);
         }
 
         @Bean
