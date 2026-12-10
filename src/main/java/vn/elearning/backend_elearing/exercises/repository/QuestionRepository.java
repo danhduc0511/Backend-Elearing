@@ -79,6 +79,9 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             """)
     List<ExerciseCount> countExercisesByQuestionIds(@Param("questionIds") Collection<Long> questionIds);
 
+    // Câu chưa xóa của một khóa theo loại câu (bộ ôn tập lấy câu trắc nghiệm)
+    List<Question> findByCourse_IdAndDeletedAtIsNullAndQuestionTypeIn(Long courseId, Collection<QuestionType> types);
+
     // Tag của nhiều câu, kể cả câu đã xóa mềm (bài nộp cũ vẫn trỏ tới)
     @Query("SELECT q.id AS id, q.tag AS tag FROM Question q WHERE q.id IN :ids")
     List<QuestionTag> findTagsByIds(@Param("ids") Collection<Long> ids);

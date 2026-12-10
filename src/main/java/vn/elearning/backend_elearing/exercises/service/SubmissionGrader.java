@@ -70,6 +70,20 @@ public class SubmissionGrader {
         }
     }
 
+    // Chấm đề chỉ có trắc nghiệm (bộ ôn tập), không ghi vào lượt làm bài; trả các câu đã chấm theo thứ tự đề
+    public List<SubmissionSnapshot.SnapshotQuestion> gradeChoices(SubmissionSnapshot snapshot,
+                                                                  Map<Long, UserAnswer> answers) {
+        List<SubmissionSnapshot.SnapshotQuestion> graded = new ArrayList<>();
+        for (SubmissionSnapshot.SnapshotQuestion question : snapshot.questions()) {
+            if (question.questionType() == QuestionType.ESSAY) {
+                throw new IllegalArgumentException("gradeChoices không chấm câu tự luận");
+            }
+            SubmissionSnapshot.SnapshotAnswer answer = toSnapshotAnswer(question, answers.get(question.questionId()));
+            graded.add(question.toBuilder().answer(answer).result(gradeChoice(question, answer)).build());
+        }
+        return graded;
+    }
+
     // Đổi câu trả lời sang dạng lưu; bỏ trống trả null
     private SubmissionSnapshot.SnapshotAnswer toSnapshotAnswer(SubmissionSnapshot.SnapshotQuestion question,
                                                                UserAnswer answer) {
