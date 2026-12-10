@@ -5,6 +5,6 @@ import vn.elearning.backend_elearing.user.enums.UserRole;
 
 /** Đổi vai trò tài khoản. */
 public record UpdateUserRoleRequest(
-        @NotNull(message = "Role is required")
+        @NotNull(message = "Vai trò không được để trống")
         UserRole role
 ) {}

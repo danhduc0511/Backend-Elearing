@@ -25,8 +25,10 @@ import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.dto.request.CreateCourseRequest;
 import vn.elearning.backend_elearing.course.dto.request.UpdateCourseRequest;
 import vn.elearning.backend_elearing.course.dto.response.CourseDetailResponse;
+import vn.elearning.backend_elearing.course.dto.response.CourseReviewResponse;
 import vn.elearning.backend_elearing.course.dto.response.CreateCourseResponse;
 import vn.elearning.backend_elearing.course.dto.response.TeacherCourseSummaryResponse;
+import vn.elearning.backend_elearing.course.service.CourseReviewService;
 import vn.elearning.backend_elearing.course.service.CourseService;
 
 @RestController
@@ -35,6 +37,7 @@ import vn.elearning.backend_elearing.course.service.CourseService;
 @Tag(name = "Course", description = "Course management")
 public class CourseController {
     private final CourseService courseService;
+    private final CourseReviewService courseReviewService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -100,6 +103,26 @@ public class CourseController {
         Long userId = getUserId(jwt);
         String message = courseService.softDeleteCourse(courseId, userId);
         return ApiResponse.success(message, null);
+    }
+
+    @PostMapping("/{id}/submit-review")
+    @Operation(summary = "Submit a course owned by the authenticated teacher for admin review")
+    public ApiResponse<CourseReviewResponse> submitForReview(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") @Positive Long id
+    ) {
+        Long userId = getUserId(jwt);
+        return ApiResponse.success("Gửi duyệt khóa học thành công", courseReviewService.submitForReview(id, userId));
+    }
+
+    @GetMapping("/{id}/reviews/latest")
+    @Operation(summary = "Get the latest review step of a course owned by the authenticated teacher")
+    public ApiResponse<CourseReviewResponse> getLatestReview(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") @Positive Long id
+    ) {
+        Long userId = getUserId(jwt);
+        return ApiResponse.success("Lấy kết quả duyệt gần nhất thành công", courseReviewService.getLatestReview(id, userId));
     }
 
     private Long getUserId(Jwt jwt) {

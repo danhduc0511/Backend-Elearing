@@ -1,11 +1,15 @@
 package vn.elearning.backend_elearing.comon.exception;
 
+import jakarta.validation.constraints.Positive;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.elearning.backend_elearing.course.enums.CourseStaus;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportError;
 
 import java.util.List;
@@ -43,8 +47,33 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.errors").doesNotExist());
     }
 
+    @Test
+    void methodValidationFailureReturnsStandardBody() throws Exception {
+        mockMvc.perform(get("/positive/0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message").value("id phải lớn hơn 0"))
+                .andExpect(jsonPath("$.path").value("/positive/0"));
+    }
+
+    @Test
+    void typeMismatchReturnsInvalidRequest() throws Exception {
+        mockMvc.perform(get("/enum").param("status", "OPEN"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(1002))
+                .andExpect(jsonPath("$.path").value("/enum"));
+    }
+
     @RestController
     static class ThrowingController {
+        @GetMapping("/positive/{id}")
+        void positive(@PathVariable("id") @Positive(message = "id phải lớn hơn 0") Long id) {
+        }
+
+        @GetMapping("/enum")
+        void byEnum(@RequestParam("status") CourseStaus status) {
+        }
+
         @GetMapping("/with-details")
         void withDetails() {
             throw new AppException(ErrorCode.QUESTION_IMPORT_INVALID,
