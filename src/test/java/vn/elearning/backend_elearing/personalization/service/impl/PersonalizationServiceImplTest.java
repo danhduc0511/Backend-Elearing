@@ -29,6 +29,9 @@ import vn.elearning.backend_elearing.exercises.repository.ExerciseSubmissionRepo
 import vn.elearning.backend_elearing.exercises.repository.QuestionRepository;
 import vn.elearning.backend_elearing.exercises.repository.QuestionRepository.QuestionTag;
 import vn.elearning.backend_elearing.mistakes.service.MistakeFinder;
+import vn.elearning.backend_elearing.skiptests.service.SkipTestFinder;
+import vn.elearning.backend_elearing.skiptests.service.SkipTestRules.Availability;
+import vn.elearning.backend_elearing.skiptests.service.SkipTestRules.Reason;
 import vn.elearning.backend_elearing.personalization.config.PersonalizationConfig;
 import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.RoadmapResponse;
@@ -48,6 +51,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -55,6 +59,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -75,6 +80,7 @@ class PersonalizationServiceImplTest {
     private LessonRepository lessonRepository;
     private LessonProgressRepository progressRepository;
     private LearningProfileRepository profileRepository;
+    private SkipTestFinder skipTestFinder;
     private PersonalizationServiceImpl service;
 
     // Khóa 1: chương 100 có bài 11 → 12 → 13; bài tập 201 thuộc bài 11
@@ -98,9 +104,10 @@ class PersonalizationServiceImplTest {
         lessonRepository = mock(LessonRepository.class);
         progressRepository = mock(LessonProgressRepository.class);
         profileRepository = mock(LearningProfileRepository.class);
+        skipTestFinder = mock(SkipTestFinder.class);
         service = new PersonalizationServiceImpl(submissionRepository, questionRepository, exerciseRepository,
                 courseRepository, enrollmentRepository, lessonRepository, progressRepository, profileRepository,
-                mock(MistakeFinder.class), Clock.fixed(NOW, PersonalizationConfig.ZONE));
+                mock(MistakeFinder.class), skipTestFinder, Clock.fixed(NOW, PersonalizationConfig.ZONE));
 
         when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
         when(enrollmentRepository.existsByUserIdAndCourseId(USER_ID, 1L)).thenReturn(true);
@@ -189,6 +196,25 @@ class PersonalizationServiceImplTest {
         assertThat(response.chapters()).singleElement().satisfies(c ->
                 assertThat(c.lessons()).extracting(LessonItem::status)
                         .containsExactly(LessonStatus.WEAK, LessonStatus.NEXT, LessonStatus.TODO));
+    }
+
+    @Test
+    void roadmap_provenLessonIsSkipped_andProgressUnchanged() {
+        givenProgress(progress(lesson11, true, T1));
+        when(skipTestFinder.availability(eq(USER_ID), anyCollection(), anySet())).thenReturn(Map.of(
+                11L, new Availability(Reason.LESSON_DONE, null),
+                12L, new Availability(Reason.ALREADY_PROVEN, null),
+                13L, new Availability(Reason.AVAILABLE, null)));
+
+        RoadmapResponse response = service.getRoadmap(USER_ID, 1L);
+
+        // Bài 12 đã chứng minh → bài tiếp theo là 13; % hoàn thành chỉ tính bài 11
+        assertThat(response.completedLessons()).isEqualTo(1);
+        assertThat(response.chapters()).singleElement().satisfies(c -> {
+            assertThat(c.lessons()).extracting(LessonItem::status)
+                    .containsExactly(LessonStatus.DONE, LessonStatus.PROVEN, LessonStatus.NEXT);
+            assertThat(c.lessons()).extracting(LessonItem::skipTestAvailable).containsExactly(false, false, true);
+        });
     }
 
     @Test

@@ -19,6 +19,7 @@ public record RoadmapResponse(
     public record ChapterItem(Long chapterId, String chapterName, List<LessonItem> lessons) {
     }
 
-    public record LessonItem(Long lessonId, String lessonName, LessonStatus status) {
+    // skipTestAvailable: bài đang kiểm tra vượt được (đủ câu, chưa xong, chưa chứng minh, không trong thời gian chờ)
+    public record LessonItem(Long lessonId, String lessonName, LessonStatus status, boolean skipTestAvailable) {
     }
 }

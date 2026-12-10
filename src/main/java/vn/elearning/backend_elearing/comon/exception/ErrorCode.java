@@ -74,6 +74,12 @@ public enum ErrorCode {
     PRACTICE_NOT_FOUND(8104, "Không tìm thấy lượt ôn tập", HttpStatus.NOT_FOUND),
     PRACTICE_ALREADY_SUBMITTED(8105, "Lượt ôn tập này đã nộp", HttpStatus.CONFLICT),
 
+    SKIP_TEST_NOT_ENOUGH_QUESTIONS(8200, "Bài học này chưa đủ câu trắc nghiệm để kiểm tra vượt", HttpStatus.CONFLICT),
+    SKIP_TEST_LESSON_DONE(8201, "Bạn đã học xong hoặc đã chứng minh bài này, không cần kiểm tra vượt", HttpStatus.CONFLICT),
+    SKIP_TEST_COOLDOWN(8202, "Bạn vừa kiểm tra chưa đạt, vui lòng thử lại sau 24 giờ", HttpStatus.CONFLICT),
+    SKIP_TEST_NOT_FOUND(8203, "Không tìm thấy lượt kiểm tra vượt", HttpStatus.NOT_FOUND),
+    SKIP_TEST_ALREADY_SUBMITTED(8204, "Lượt kiểm tra vượt này đã nộp", HttpStatus.CONFLICT),
+
     ADMIN_CANNOT_MODIFY_SELF(9000, "Không thể tự khóa hoặc tự đổi vai trò tài khoản của chính mình", HttpStatus.BAD_REQUEST),
     ADMIN_TEACHER_HAS_COURSES(9001, "Giảng viên đang phụ trách khóa học, không thể đổi sang vai trò khác", HttpStatus.CONFLICT),
     ADMIN_COURSE_NOT_PENDING(9002, "Khóa học không ở trạng thái chờ duyệt", HttpStatus.CONFLICT),

@@ -6,6 +6,7 @@ public enum NextStepType {
     FIX_MISTAKES(90),
     CONTINUE(80),
     NEXT_LESSON(60),
+    SKIP_TEST(55),
     PRACTICE(40);
 
     private final int basePriority;

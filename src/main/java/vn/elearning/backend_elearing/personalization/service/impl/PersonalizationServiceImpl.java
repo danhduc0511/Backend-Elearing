@@ -24,6 +24,9 @@ import vn.elearning.backend_elearing.exercises.repository.ExerciseRepository;
 import vn.elearning.backend_elearing.exercises.repository.ExerciseSubmissionRepository;
 import vn.elearning.backend_elearing.exercises.repository.QuestionRepository;
 import vn.elearning.backend_elearing.mistakes.service.MistakeFinder;
+import vn.elearning.backend_elearing.skiptests.service.SkipTestFinder;
+import vn.elearning.backend_elearing.skiptests.service.SkipTestRules.Availability;
+import vn.elearning.backend_elearing.skiptests.service.SkipTestRules.Reason;
 import vn.elearning.backend_elearing.personalization.config.PersonalizationConfig;
 import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse.WeeklyGoal;
@@ -84,6 +87,7 @@ public class PersonalizationServiceImpl implements PersonalizationService {
     private final LessonProgressRepository lessonProgressRepository;
     private final LearningProfileRepository learningProfileRepository;
     private final MistakeFinder mistakeFinder;
+    private final SkipTestFinder skipTestFinder;
     private final Clock clock;
 
     @Override
@@ -101,7 +105,10 @@ public class PersonalizationServiceImpl implements PersonalizationService {
         CourseInfo info = courseInfo(course, lessonRepository.findOrderedByCourseIds(List.of(courseId)));
         Map<Long, Progress> progress = progressOf(userId, List.of(courseId));
         Set<Long> weakLessonIds = weakLessons(masteryReport(userId, courseId)).keySet();
-        Map<Long, LessonStatus> statuses = NextStepPlanner.lessonStatuses(info, progress, weakLessonIds);
+        Map<Long, Availability> skipTests = skipTestFinder.availability(userId, lessonIdsOf(List.of(info)),
+                doneLessonIds(progress));
+        Set<Long> proven = provenOf(skipTests);
+        Map<Long, LessonStatus> statuses = NextStepPlanner.lessonStatuses(info, progress, weakLessonIds, proven);
 
         // Gom bài theo chương, giữ thứ tự lộ trình
         Map<Long, ChapterItem> chapters = new LinkedHashMap<>();
@@ -109,7 +116,9 @@ public class PersonalizationServiceImpl implements PersonalizationService {
             chapters.computeIfAbsent(lesson.chapterId(),
                             id -> new ChapterItem(id, lesson.chapterName(), new ArrayList<>()))
                     .lessons().add(new LessonItem(lesson.lessonId(), lesson.lessonName(),
-                            statuses.get(lesson.lessonId())));
+                            statuses.get(lesson.lessonId()),
+                            skipTests.containsKey(lesson.lessonId())
+                                    && skipTests.get(lesson.lessonId()).available()));
         }
 
         int total = info.lessons().size();
@@ -227,8 +236,33 @@ public class PersonalizationServiceImpl implements PersonalizationService {
                 .map(e -> new Practice(e.getId(), e.getTitle(), e.getLesson().getId()))
                 .toList();
 
-        return NextStepPlanner.plan(infos, progress, weakLessons(report),
-                practices, preferences, mistakeFinder.openCountByCourse(userId));
+        Map<Long, Availability> skipTests = skipTestFinder.availability(userId, lessonIdsOf(infos),
+                doneLessonIds(progress));
+        Set<Long> skipTestLessonIds = skipTests.entrySet().stream()
+                .filter(e -> e.getValue().available())
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toSet());
+        return NextStepPlanner.plan(infos, progress, weakLessons(report), practices, preferences,
+                mistakeFinder.openCountByCourse(userId),
+                new NextStepPlanner.Skips(provenOf(skipTests), skipTestLessonIds));
+    }
+
+    private static List<Long> lessonIdsOf(List<CourseInfo> infos) {
+        return infos.stream().flatMap(c -> c.lessons().stream()).map(LessonInfo::lessonId).toList();
+    }
+
+    private static Set<Long> doneLessonIds(Map<Long, Progress> progress) {
+        return progress.entrySet().stream()
+                .filter(e -> e.getValue().completed())
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toSet());
+    }
+
+    private static Set<Long> provenOf(Map<Long, Availability> skipTests) {
+        return skipTests.entrySet().stream()
+                .filter(e -> e.getValue().reason() == Reason.ALREADY_PROVEN)
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toSet());
     }
 
     // Số bài hoàn thành từ 00:00 thứ Hai tuần này, giờ Việt Nam

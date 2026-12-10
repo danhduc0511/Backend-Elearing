@@ -82,6 +82,42 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     // Câu chưa xóa của một khóa theo loại câu (bộ ôn tập lấy câu trắc nghiệm)
     List<Question> findByCourse_IdAndDeletedAtIsNullAndQuestionTypeIn(Long courseId, Collection<QuestionType> types);
 
+    // Câu trắc nghiệm (có ít nhất 2 lựa chọn) trong các đề đã xuất bản của một bài học: nguồn đề kiểm tra vượt
+    @Query("""
+            SELECT DISTINCT q FROM ExerciseQuestion eq
+            JOIN eq.question q
+            WHERE eq.exercise.lesson.id = :lessonId
+              AND eq.exercise.status = :status
+              AND q.deletedAt IS NULL
+              AND q.questionType IN :types
+              AND SIZE(q.options) >= 2
+            """)
+    List<Question> findChoiceQuestionsOfLesson(@Param("lessonId") Long lessonId,
+                                               @Param("status") ExerciseStatus status,
+                                               @Param("types") Collection<QuestionType> types);
+
+    // Số câu như trên theo từng bài, một query cho cả lộ trình
+    @Query("""
+            SELECT eq.exercise.lesson.id AS lessonId, COUNT(DISTINCT q.id) AS questionCount
+            FROM ExerciseQuestion eq
+            JOIN eq.question q
+            WHERE eq.exercise.lesson.id IN :lessonIds
+              AND eq.exercise.status = :status
+              AND q.deletedAt IS NULL
+              AND q.questionType IN :types
+              AND SIZE(q.options) >= 2
+            GROUP BY eq.exercise.lesson.id
+            """)
+    List<LessonQuestionCount> countChoiceQuestionsByLessons(@Param("lessonIds") Collection<Long> lessonIds,
+                                                            @Param("status") ExerciseStatus status,
+                                                            @Param("types") Collection<QuestionType> types);
+
+    interface LessonQuestionCount {
+        Long getLessonId();
+
+        Long getQuestionCount();
+    }
+
     // Tag của nhiều câu, kể cả câu đã xóa mềm (bài nộp cũ vẫn trỏ tới)
     @Query("SELECT q.id AS id, q.tag AS tag FROM Question q WHERE q.id IN :ids")
     List<QuestionTag> findTagsByIds(@Param("ids") Collection<Long> ids);

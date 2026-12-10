@@ -45,6 +45,13 @@ public final class NextStepPlanner {
     public record Preferences(Set<Long> categoryIds, CourseLevel targetLevel) {
     }
 
+    /**
+     * Kiểm tra vượt: bài đã chứng minh thành thạo (bỏ qua khi chọn bài tiếp theo) và bài đang kiểm tra vượt được.
+     */
+    public record Skips(Set<Long> provenLessonIds, Set<Long> skipTestLessonIds) {
+        public static final Skips NONE = new Skips(Set.of(), Set.of());
+    }
+
     public record NextStep(NextStepType type, int priority, Long courseId, String courseTitle,
                            Long lessonId, String lessonName, Long exerciseId, String exerciseTitle,
                            String reason) {
@@ -68,6 +75,16 @@ public final class NextStepPlanner {
     public static List<NextStep> plan(List<CourseInfo> courses, Map<Long, Progress> progress,
                                       Map<Long, Double> weakLessons, List<Practice> practices,
                                       Preferences preferences, Map<Long, Long> openMistakes) {
+        return plan(courses, progress, weakLessons, practices, preferences, openMistakes, Skips.NONE);
+    }
+
+    /**
+     * @param skips bài đã chứng minh (không gợi ý học nữa) và bài kiểm tra vượt được (thêm bước SKIP_TEST
+     *              cho bài tiếp theo)
+     */
+    public static List<NextStep> plan(List<CourseInfo> courses, Map<Long, Progress> progress,
+                                      Map<Long, Double> weakLessons, List<Practice> practices,
+                                      Preferences preferences, Map<Long, Long> openMistakes, Skips skips) {
         Map<Long, List<Practice>> practicesByLesson = new HashMap<>();
         practices.forEach(p -> practicesByLesson.computeIfAbsent(p.lessonId(), k -> new ArrayList<>()).add(p));
 
@@ -106,12 +123,20 @@ public final class NextStepPlanner {
             }
 
             int ci = courseIndex;
-            continueLesson(course, progress).ifPresent(lesson -> ranked.add(new Ranked(
+            Set<Long> proven = skips.provenLessonIds();
+            continueLesson(course, progress, proven).ifPresent(lesson -> ranked.add(new Ranked(
                     step(NextStepType.CONTINUE, bonus, course, lesson, null, "Bạn đang học dở bài này"),
                     lastActivity, ci, lessons.indexOf(lesson))));
-            nextLesson(course, progress).ifPresent(lesson -> ranked.add(new Ranked(
-                    step(NextStepType.NEXT_LESSON, bonus, course, lesson, null, "Bài tiếp theo trong lộ trình"),
-                    lastActivity, ci, lessons.indexOf(lesson))));
+            nextLesson(course, progress, proven).ifPresent(lesson -> {
+                ranked.add(new Ranked(
+                        step(NextStepType.NEXT_LESSON, bonus, course, lesson, null, "Bài tiếp theo trong lộ trình"),
+                        lastActivity, ci, lessons.indexOf(lesson)));
+                if (skips.skipTestLessonIds().contains(lesson.lessonId())) {
+                    ranked.add(new Ranked(step(NextStepType.SKIP_TEST, bonus, course, lesson, null,
+                            "Đã biết bài này? Làm bài kiểm tra ngắn, đạt thì bỏ qua để học phần còn thiếu"),
+                            lastActivity, ci, lessons.indexOf(lesson)));
+                }
+            });
         }
 
         // Điểm cao trước; bằng điểm thì khóa vừa học gần đây trước, rồi theo thứ tự khóa và thứ tự bài
@@ -127,7 +152,13 @@ public final class NextStepPlanner {
     // Trạng thái từng bài, giữ thứ tự của course.lessons()
     public static Map<Long, LessonStatus> lessonStatuses(CourseInfo course, Map<Long, Progress> progress,
                                                          Set<Long> weakLessonIds) {
-        Long next = nextLesson(course, progress).map(LessonInfo::lessonId).orElse(null);
+        return lessonStatuses(course, progress, weakLessonIds, Set.of());
+    }
+
+    // Thứ tự ưu tiên: WEAK > DONE > PROVEN > IN_PROGRESS > NEXT > TODO
+    public static Map<Long, LessonStatus> lessonStatuses(CourseInfo course, Map<Long, Progress> progress,
+                                                         Set<Long> weakLessonIds, Set<Long> provenLessonIds) {
+        Long next = nextLesson(course, progress, provenLessonIds).map(LessonInfo::lessonId).orElse(null);
         Map<Long, LessonStatus> statuses = new LinkedHashMap<>();
         for (LessonInfo lesson : course.lessons()) {
             Progress p = progress.get(lesson.lessonId());
@@ -136,6 +167,8 @@ public final class NextStepPlanner {
                 status = LessonStatus.WEAK;
             } else if (p != null && p.completed()) {
                 status = LessonStatus.DONE;
+            } else if (provenLessonIds.contains(lesson.lessonId())) {
+                status = LessonStatus.PROVEN;
             } else if (p != null) {
                 status = LessonStatus.IN_PROGRESS;
             } else if (lesson.lessonId().equals(next)) {
@@ -150,17 +183,29 @@ public final class NextStepPlanner {
 
     // Bài đầu tiên (theo thứ tự) chưa bắt đầu học
     public static Optional<LessonInfo> nextLesson(CourseInfo course, Map<Long, Progress> progress) {
+        return nextLesson(course, progress, Set.of());
+    }
+
+    // Như trên, bỏ qua bài đã chứng minh thành thạo
+    public static Optional<LessonInfo> nextLesson(CourseInfo course, Map<Long, Progress> progress,
+                                                  Set<Long> provenLessonIds) {
         return course.lessons().stream()
-                .filter(l -> !progress.containsKey(l.lessonId()))
+                .filter(l -> !progress.containsKey(l.lessonId()) && !provenLessonIds.contains(l.lessonId()))
                 .findFirst();
     }
 
     // Bài đã mở nhưng chưa xong, lấy bài học gần nhất
     public static Optional<LessonInfo> continueLesson(CourseInfo course, Map<Long, Progress> progress) {
+        return continueLesson(course, progress, Set.of());
+    }
+
+    // Như trên, bỏ qua bài đã chứng minh thành thạo
+    public static Optional<LessonInfo> continueLesson(CourseInfo course, Map<Long, Progress> progress,
+                                                      Set<Long> provenLessonIds) {
         return course.lessons().stream()
                 .filter(l -> {
                     Progress p = progress.get(l.lessonId());
-                    return p != null && !p.completed();
+                    return p != null && !p.completed() && !provenLessonIds.contains(l.lessonId());
                 })
                 .max(Comparator.comparing(l -> progress.get(l.lessonId()).updatedAt(),
                         Comparator.nullsFirst(Comparator.naturalOrder())));

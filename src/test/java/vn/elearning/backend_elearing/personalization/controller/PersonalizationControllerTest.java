@@ -166,12 +166,13 @@ class PersonalizationControllerTest {
         when(personalizationService.getRoadmap(42L, 1L)).thenReturn(RoadmapResponse.builder()
                 .courseId(1L).courseTitle("Khóa SQL").totalLessons(1).completedLessons(0).progressPercent(0)
                 .chapters(List.of(new ChapterItem(100L, "Chương 1",
-                        List.of(new LessonItem(11L, "Truy vấn", LessonStatus.NEXT)))))
+                        List.of(new LessonItem(11L, "Truy vấn", LessonStatus.NEXT, true)))))
                 .build());
 
         mockMvc.perform(get(BASE + "/courses/1/roadmap"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.chapters[0].lessons[0].status").value("NEXT"));
+                .andExpect(jsonPath("$.data.chapters[0].lessons[0].status").value("NEXT"))
+                .andExpect(jsonPath("$.data.chapters[0].lessons[0].skipTestAvailable").value(true));
     }
 
     @Test

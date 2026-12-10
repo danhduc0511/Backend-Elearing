@@ -62,6 +62,35 @@ class NextStepPlannerTest {
     }
 
     @Test
+    void provenLessonsAreSkipped_andSkipTestSuggestedForNextLesson() {
+        Map<Long, Progress> progress = Map.of(11L, new Progress(true, T1));
+        var skips = new NextStepPlanner.Skips(Set.of(12L), Set.of(13L));
+
+        List<NextStep> steps = NextStepPlanner.plan(List.of(course1), progress, Map.of(), List.of(), NO_PREFS,
+                Map.of(), skips);
+
+        assertThat(steps).extracting(NextStep::type)
+                .containsExactly(NextStepType.NEXT_LESSON, NextStepType.SKIP_TEST);
+        assertThat(steps).extracting(NextStep::lessonId).containsExactly(13L, 13L);
+        assertThat(NextStepPlanner.lessonStatuses(course1, progress, Set.of(), Set.of(12L)))
+                .containsExactly(Map.entry(11L, LessonStatus.DONE), Map.entry(12L, LessonStatus.PROVEN),
+                        Map.entry(13L, LessonStatus.NEXT), Map.entry(14L, LessonStatus.TODO));
+    }
+
+    @Test
+    void weakAndDoneBeatProven_andProvenInProgressIsNotContinued() {
+        Map<Long, Progress> progress = Map.of(11L, new Progress(true, T1), 12L, new Progress(false, T2));
+
+        List<NextStep> steps = NextStepPlanner.plan(List.of(course1), progress, Map.of(11L, 0.2), List.of(),
+                NO_PREFS, Map.of(), new NextStepPlanner.Skips(Set.of(11L, 12L), Set.of()));
+
+        assertThat(steps).extracting(NextStep::type).containsExactly(NextStepType.REVIEW, NextStepType.NEXT_LESSON);
+        assertThat(NextStepPlanner.lessonStatuses(course1, progress, Set.of(11L), Set.of(11L, 12L)))
+                .containsEntry(11L, LessonStatus.WEAK)
+                .containsEntry(12L, LessonStatus.PROVEN);
+    }
+
+    @Test
     void noFixMistakesBelowThreshold() {
         List<NextStep> steps = NextStepPlanner.plan(List.of(course1), Map.of(), Map.of(), List.of(), NO_PREFS,
                 Map.of(course1.courseId(), (long) NextStepPlanner.MIN_OPEN_MISTAKES - 1));

@@ -153,6 +153,7 @@ public class LearningAdviceServiceImpl implements LearningAdviceService {
             case FIX_MISTAKES -> "Sửa lỗi sai:";
             case CONTINUE -> "Học tiếp";
             case NEXT_LESSON -> "Học mới";
+            case SKIP_TEST -> "Kiểm tra vượt";
             case PRACTICE -> "Làm";
         };
     }
