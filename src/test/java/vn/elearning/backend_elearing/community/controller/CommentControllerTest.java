@@ -137,7 +137,7 @@ class CommentControllerTest {
                 .andExpect(jsonPath("$.message").value("Xóa bình luận thành công"))
                 .andExpect(jsonPath("$.data").doesNotExist());
 
-        verify(service).deleteComment(5L);
+        verify(service).deleteComment(42L, 5L);
     }
 
     @ParameterizedTest
@@ -184,7 +184,9 @@ class CommentControllerTest {
     }
 
     private CommentResponse commentResponse() {
-        return new CommentResponse(5L, "Student", "Comment content", Instant.parse("2026-11-18T00:00:00Z"));
+        return CommentResponse.builder().id(5L).userId(42L).fullName("Student")
+                .content("Comment content").createdAt(Instant.parse("2026-11-18T00:00:00Z"))
+                .replies(List.of()).build();
     }
 
     private void authenticate(String subject) {

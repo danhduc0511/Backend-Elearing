@@ -9,6 +9,7 @@ import vn.elearning.backend_elearing.course.dto.response.CourseProgressResponse;
 import vn.elearning.backend_elearing.course.dto.request.UpdateProgressRequest;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.entity.Lesson;
+import vn.elearning.backend_elearing.course.entity.Enrollment;
 import vn.elearning.backend_elearing.course.entity.LessonProgress;
 import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
 import vn.elearning.backend_elearing.course.repository.CourseRepository;
@@ -42,6 +43,9 @@ public class LessonProgressServiceImpl implements LessonProgressService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         long courseId = lesson.getChapter().getCourse().getId();
+        // Chỉ học viên đã đăng ký khóa học mới được lưu tiến độ
+        Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN));
         //2. Áp dụng Upsert pattern: Tìm thấy thì sửa, chưa có thì tạo mới
         LessonProgress lessonProgress = lessonProgressRepository.findByUserIdAndLessonId(userId, lessonId)
                 .orElseGet(() -> LessonProgress.builder()
@@ -56,12 +60,10 @@ public class LessonProgressServiceImpl implements LessonProgressService {
         long totalLessons = lessonRepository.countByChapter_Course_Id(courseId);
         long completedLessons = lessonProgressRepository.countCompletedLessons(userId, courseId);
         if (totalLessons > 0 && totalLessons == completedLessons) {
-            enrollmentRepository.findByUserIdAndCourseId(userId, courseId).ifPresent(enrollment -> {
-                if (enrollment.getStatus() == EnrollmentStatus.ACTIVE) {
-                    enrollment.setStatus(EnrollmentStatus.COMPLETED);
-                    enrollmentRepository.save(enrollment);
-                }
-            });
+            if (enrollment.getStatus() == EnrollmentStatus.ACTIVE) {
+                enrollment.setStatus(EnrollmentStatus.COMPLETED);
+                enrollmentRepository.save(enrollment);
+            }
         }
 
     }

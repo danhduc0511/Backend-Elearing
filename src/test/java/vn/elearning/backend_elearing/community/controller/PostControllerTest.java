@@ -79,7 +79,7 @@ class PostControllerTest {
     @Test
     void listsCoursePostsWithDefaultPagination() throws Exception {
         SecurityContextHolder.clearContext();
-        when(service.getPostsByCourseId(7L, 1, 10, "createdAt", "desc"))
+        when(service.getPostsByCourseId(7L, null, 1, 10, "createdAt", "desc"))
                 .thenReturn(new PageResponse<>(List.of(postResponse()), 1, 10, 1, 1));
 
         mockMvc.perform(get("/api/v1/posts/courses/7"))
@@ -90,12 +90,12 @@ class PostControllerTest {
                 .andExpect(jsonPath("$.data.size").value(10))
                 .andExpect(jsonPath("$.data.totalElements").value(1));
 
-        verify(service).getPostsByCourseId(7L, 1, 10, "createdAt", "desc");
+        verify(service).getPostsByCourseId(7L, null, 1, 10, "createdAt", "desc");
     }
 
     @Test
     void forwardsExplicitPaginationAndSorting() throws Exception {
-        when(service.getPostsByCourseId(7L, 2, 5, "isPinned", "asc"))
+        when(service.getPostsByCourseId(7L, 42L, 2, 5, "isPinned", "asc"))
                 .thenReturn(new PageResponse<>(List.of(), 2, 5, 5, 1));
 
         mockMvc.perform(get("/api/v1/posts/courses/7")
@@ -105,14 +105,14 @@ class PostControllerTest {
                 .andExpect(jsonPath("$.data.page").value(2))
                 .andExpect(jsonPath("$.data.content").isEmpty());
 
-        verify(service).getPostsByCourseId(7L, 2, 5, "isPinned", "asc");
+        verify(service).getPostsByCourseId(7L, 42L, 2, 5, "isPinned", "asc");
     }
 
     @Test
     void updatesPostUsingPathId() throws Exception {
         UpdatePostRequest request = new UpdatePostRequest(
                 "Java", "Post content", null, false, List.of(2L), List.of(7L));
-        when(service.updatePost(11L, request)).thenReturn(postResponse());
+        when(service.updatePost(42L, 11L, request)).thenReturn(postResponse());
 
         mockMvc.perform(put("/api/v1/posts/11")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -126,7 +126,7 @@ class PostControllerTest {
                 .andExpect(jsonPath("$.data.id").value(11))
                 .andExpect(jsonPath("$.data.isPinned").value(false));
 
-        verify(service).updatePost(11L, request);
+        verify(service).updatePost(42L, 11L, request);
     }
 
     @Test
@@ -137,7 +137,7 @@ class PostControllerTest {
                 .andExpect(jsonPath("$.message").value("Xóa bài viết thành công"))
                 .andExpect(jsonPath("$.data").doesNotExist());
 
-        verify(service).deletePost(11L);
+        verify(service).deletePost(42L, 11L);
     }
 
     @Test
@@ -173,19 +173,19 @@ class PostControllerTest {
     @Test
     void listsPostsByUserFromPath() throws Exception {
         SecurityContextHolder.clearContext();
-        when(service.getPostsByUserId(42L, 1, 10, "createdAt", "desc"))
+        when(service.getPostsByUserId(42L, null, 1, 10, "createdAt", "desc"))
                 .thenReturn(new PageResponse<>(List.of(postResponse()), 1, 10, 1, 1));
 
         mockMvc.perform(get("/api/v1/posts/users/42"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(11));
 
-        verify(service).getPostsByUserId(42L, 1, 10, "createdAt", "desc");
+        verify(service).getPostsByUserId(42L, null, 1, 10, "createdAt", "desc");
     }
 
     @Test
     void listsPostsByUserWithRequestedPageAndSort() throws Exception {
-        when(service.getPostsByUserId(42L, 2, 5, "id", "asc"))
+        when(service.getPostsByUserId(42L, 42L, 2, 5, "id", "asc"))
                 .thenReturn(new PageResponse<>(List.of(postResponse()), 2, 5, 6, 2));
 
         mockMvc.perform(get("/api/v1/posts/users/42")
@@ -194,7 +194,7 @@ class PostControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(11));
 
-        verify(service).getPostsByUserId(42L, 2, 5, "id", "asc");
+        verify(service).getPostsByUserId(42L, 42L, 2, 5, "id", "asc");
     }
 
     @Test
@@ -270,8 +270,8 @@ class PostControllerTest {
     @Test
     void propagatesPostNotFoundFromService() throws Exception {
         UpdatePostRequest request = new UpdatePostRequest(null, null, null, null, null, null);
-        when(service.updatePost(11L, request)).thenThrow(new AppException(ErrorCode.POST_NOT_FOUND));
-        doThrow(new AppException(ErrorCode.POST_NOT_FOUND)).when(service).deletePost(11L);
+        when(service.updatePost(42L, 11L, request)).thenThrow(new AppException(ErrorCode.POST_NOT_FOUND));
+        doThrow(new AppException(ErrorCode.POST_NOT_FOUND)).when(service).deletePost(42L, 11L);
 
         mockMvc.perform(put("/api/v1/posts/11")
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))

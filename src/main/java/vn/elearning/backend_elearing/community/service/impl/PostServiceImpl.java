@@ -13,18 +13,27 @@ import vn.elearning.backend_elearing.community.dto.response.HashtagResponse;
 import vn.elearning.backend_elearing.community.dto.response.PostResponse;
 import vn.elearning.backend_elearing.community.entity.Hashtag;
 import vn.elearning.backend_elearing.community.entity.Post;
+import vn.elearning.backend_elearing.community.repository.CommentRepository;
 import vn.elearning.backend_elearing.community.repository.HashtagRepository;
 import vn.elearning.backend_elearing.community.repository.PostRepository;
+import vn.elearning.backend_elearing.community.repository.SavedPostRepository;
+import vn.elearning.backend_elearing.community.repository.UpvoteRepository;
 import vn.elearning.backend_elearing.community.service.PostService;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.repository.CourseRepository;
+import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -37,129 +46,193 @@ public class PostServiceImpl implements PostService {
     private final PostRepository postRepository;
     private final HashtagRepository hashtagRepository;
     private final CourseRepository courseRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final UpvoteRepository upvoteRepository;
+    private final CommentRepository commentRepository;
+    private final SavedPostRepository savedPostRepository;
 
     @Override
     @Transactional
     public PostResponse createPost(CreatePostRequest request, Long userId) {
         //1. Lấy User đăng Post
-        User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("User not found"));
-        //2. Lấy ra danh sách course đăng Post
-        List<Course> courses = courseRepository.findAllById(request.courses());
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        //2. Lấy khóa học; chỉ đăng được vào khóa đã đăng ký hoặc khóa mình dạy
+        List<Course> courses = findCourses(request.courses());
+        courses.forEach(course -> requireCanPostTo(user, course));
         //3. Lấy ra Hashtag của Post
-        List<Hashtag> hashtags = hashtagRepository.findAllById(request.hashtags());
-        //4.Tạo Post
+        List<Hashtag> hashtags = findHashtags(request.hashtags());
+        //4. Tạo Post
         Post post = Post.builder()
                 .user(user)
+                .title(request.title())
                 .content(request.content())
                 .linkUrl(request.linkUrl())
-                .isPinned(request.isPinned())
+                .isPinned(Boolean.TRUE.equals(request.isPinned()))
                 .build();
         courses.forEach(post::addCourse);
         hashtags.forEach(post::addHashtag);
-        //Lưu vào database
         postRepository.save(post);
-        return  toPostResponse(post);
+        // Bài mới: chưa có vote/bình luận/lưu
+        return toPostResponse(post, 0, 0, false, false);
     }
 
     @Override
     @Transactional(readOnly = true)
     public PageResponse<PostResponse> getPostsByCourseId(
-            Long courseId, int page, int size, String sortBy, String direction) {
+            Long courseId, Long viewerId, int page, int size, String sortBy, String direction) {
+        Pageable pageable = pageable(page, size, sortBy, direction);
+        List<Long> postIds = postRepository.findPostIdByCourseId(courseId);
+        return toPageResponse(postRepository.findAllWithAssociationsByIdIn(postIds, pageable), viewerId);
+    }
+
+    @Override
+    @Transactional
+    public PostResponse updatePost(Long userId, Long postId, UpdatePostRequest request) {
+        Post post = findOwnedPost(userId, postId);
+        //Cap nhat cac field co ban
+        if (request.title() != null) post.setTitle(request.title());
+        if (request.content() != null) post.setContent(request.content());
+        if (request.linkUrl() != null) post.setLinkUrl(request.linkUrl());
+        if (request.pinned() != null) post.setIsPinned(request.pinned());
+        //Cap nhat Hashtag (chỉ khi client gửi)
+        if (request.hashtags() != null) {
+            List<Hashtag> newHashtags = findHashtags(request.hashtags());
+            post.getPostHashtags().clear();
+            newHashtags.forEach(post::addHashtag);
+        }
+        //Cap nhat khóa học (chỉ khi client gửi), vẫn phải là khóa được phép đăng
+        if (request.courses() != null) {
+            List<Course> newCourses = findCourses(request.courses());
+            newCourses.forEach(course -> requireCanPostTo(post.getUser(), course));
+            post.getCourses().clear();
+            newCourses.forEach(post::addCourse);
+        }
+        postRepository.save(post);
+        return toPostResponses(List.of(post), userId).get(0);
+    }
+
+    @Override
+    @Transactional
+    public void deletePost(Long userId, Long postId) {
+        postRepository.delete(findOwnedPost(userId, postId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<PostResponse> getMyPosts(Long userId, int page, int size, String sortBy, String direction) {
+        return getPostsByUserId(userId, userId, page, size, sortBy, direction);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<PostResponse> getPostsByUserId(
+            Long userId, Long viewerId, int page, int size, String sortBy, String direction) {
+        Pageable pageable = pageable(page, size, sortBy, direction);
+        List<Long> postIds = postRepository.findPostIdByUserId(userId);
+        return toPageResponse(postRepository.findAllWithAssociationsByIdIn(postIds, pageable), viewerId);
+    }
+
+    private Pageable pageable(int page, int size, String sortBy, String direction) {
         if (size <= 0 || sortBy == null || !SORT_FIELDS.contains(sortBy)
                 || (!"asc".equalsIgnoreCase(direction) && !"desc".equalsIgnoreCase(direction))) {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
-
         Sort sort = direction.equalsIgnoreCase("asc")
                 ? Sort.by(sortBy).ascending()
                 : Sort.by(sortBy).descending();
-        int pageNumber = Math.max(page - 1, 0);
-        Pageable pageable = PageRequest.of(pageNumber, size, sort);
-        //1
-        List<Long> postIds = postRepository.findPostIdByCourseId(courseId);
-        //2
-        Page<PostResponse> posts = postRepository
-                .findAllWithAssociationsByIdIn(postIds,pageable)
-                .map(this::toPostResponse);
+        return PageRequest.of(Math.max(page - 1, 0), size, sort);
+    }
+
+    private Post findOwnedPost(Long userId, Long postId) {
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new AppException(ErrorCode.POST_NOT_FOUND));
+        if (!Objects.equals(post.getUser().getId(), userId)) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        return post;
+    }
+
+    private List<Course> findCourses(List<Long> courseIds) {
+        if (courseIds == null || courseIds.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> ids = new HashSet<>(courseIds);
+        List<Course> courses = courseRepository.findAllById(ids);
+        if (courses.size() != ids.size()) {
+            throw new AppException(ErrorCode.COURSE_NOT_FOUND);
+        }
+        return courses;
+    }
+
+    private List<Hashtag> findHashtags(List<Long> hashtagIds) {
+        if (hashtagIds == null || hashtagIds.isEmpty()) {
+            return List.of();
+        }
+        return hashtagRepository.findAllById(new HashSet<>(hashtagIds));
+    }
+
+    // Giảng viên của khóa hoặc học viên đã đăng ký mới được đăng bài vào khóa
+    private void requireCanPostTo(User user, Course course) {
+        boolean isCourseTeacher = course.getTeacher() != null
+                && Objects.equals(course.getTeacher().getId(), user.getId());
+        if (!isCourseTeacher && !enrollmentRepository.existsByUserIdAndCourseId(user.getId(), course.getId())) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+    }
+
+    private PageResponse<PostResponse> toPageResponse(Page<Post> posts, Long viewerId) {
         return PageResponse.<PostResponse>builder()
-                .content(posts.getContent())
+                .content(toPostResponses(posts.getContent(), viewerId))
                 .page(posts.getNumber() + 1)
                 .size(posts.getSize())
                 .totalElements(posts.getTotalElements())
                 .totalPages(posts.getTotalPages())
                 .build();
     }
-    //API update Post
-    @Transactional
-    public PostResponse updatePost(Long postId, UpdatePostRequest request) {
-        Post post = postRepository.findById(postId)
-                .orElseThrow(() -> new AppException(ErrorCode.POST_NOT_FOUND) );
-        //Cap nhat cac field co ban
-        if(request.title()!=null) post.setTitle(request.title());
-        if(request.content()!=null) post.setContent(request.content());
-        if(request.linkUrl()!=null) post.setLinkUrl(request.linkUrl());
-        if(request.pinned()!=null) post.setIsPinned(request.pinned());
-        //Cap nhat Hashtag
-        List<Hashtag> newHashtags = hashtagRepository.findAllById(request.hashtags());
-        post.getPostHashtags().clear();
-        newHashtags.stream().forEach(post::addHashtag);
-        //Cap nhat Category
-        List<Course> newCourses = courseRepository.findAllById(request.courses());
-        post.getCourses().clear();
-        newCourses.stream().forEach(post::addCourse);
-        //Luu vao database
-        postRepository.save(post);
-        return toPostResponse(post);
-    }
-    @Transactional
-    public void deletePost(Long postId) {
-        postRepository.deleteById(postId);
-    }
 
-    @Override
-    @Transactional(readOnly = true)
-    public PageResponse<PostResponse> getMyPosts(Long userId, int page, int size, String sortBy, String direction) {
-        return getPostsByUserId(userId, page, size, sortBy, direction);
-    }
-
-    @Transactional(readOnly = true)
-    public PageResponse<PostResponse> getPostsByUserId(Long userId, int page, int size, String sortBy, String direction) {
-        //Pageable
-        if (sortBy == null || !SORT_FIELDS.contains(sortBy)
-                || (!"asc".equalsIgnoreCase(direction) && !"desc".equalsIgnoreCase(direction))) {
-            throw new AppException(ErrorCode.INVALID_REQUEST);
+    // Đếm vote/bình luận và trạng thái của người xem cho cả trang bằng vài query (tránh N+1)
+    private List<PostResponse> toPostResponses(List<Post> posts, Long viewerId) {
+        if (posts.isEmpty()) {
+            return List.of();
         }
-
-        Sort sort = direction.equalsIgnoreCase("asc")
-                ? Sort.by(sortBy).ascending()
-                : Sort.by(sortBy).descending();
-        int pageNumber = Math.max(page - 1, 0);
-        Pageable pageable = PageRequest.of(pageNumber, size, sort);
-
-        //1
-        List<Long> postIds = postRepository.findPostIdByUserId(userId);
-        Page<PostResponse> posts = postRepository.findAllWithAssociationsByIdIn(postIds, pageable)
-                .map(this::toPostResponse);
-
-        return  PageResponse.<PostResponse>builder()
-                .page(page)
-                .size(size)
-                .content(posts.getContent())
-                .totalElements(posts.getTotalElements())
-                .totalPages(posts.getTotalPages())
-                .build();
+        List<Long> postIds = posts.stream().map(Post::getId).toList();
+        Map<Long, Long> upvoteCounts = toCountMap(upvoteRepository.countByPostIds(postIds));
+        Map<Long, Long> commentCounts = toCountMap(commentRepository.countByPostIds(postIds));
+        Set<Long> upvoted = viewerId == null ? Set.of()
+                : new HashSet<>(upvoteRepository.findPostIdsUpvotedBy(viewerId, postIds));
+        Set<Long> saved = viewerId == null ? Set.of()
+                : new HashSet<>(savedPostRepository.findPostIdsSavedBy(viewerId, postIds));
+        return posts.stream()
+                .map(post -> toPostResponse(post,
+                        upvoteCounts.getOrDefault(post.getId(), 0L),
+                        commentCounts.getOrDefault(post.getId(), 0L),
+                        upvoted.contains(post.getId()),
+                        saved.contains(post.getId())))
+                .toList();
     }
 
-    private PostResponse toPostResponse(Post post) {
-        //Lay so id tu port
+    private Map<Long, Long> toCountMap(Collection<Object[]> rows) {
+        Map<Long, Long> counts = new HashMap<>();
+        if (rows != null) {
+            rows.forEach(row -> counts.put((Long) row[0], ((Number) row[1]).longValue()));
+        }
+        return counts;
+    }
+
+    private PostResponse toPostResponse(Post post, long upvoteCount, long commentCount,
+                                        boolean isUpvoted, boolean isSaved) {
         return PostResponse.builder()
                 .id(post.getId())
                 .userId(post.getUser().getId())
                 .fullName(post.getUser().getFullName())
+                .userAvatar(post.getUser().getAvatarUrl())
+                .userRole(post.getUser().getRole() == null ? null : post.getUser().getRole().name())
                 .title(post.getTitle())
                 .content(post.getContent())
                 .linkUrl(post.getLinkUrl())
                 .isPinned(post.getIsPinned())
+                .createdAt(post.getCreatedAt())
                 .hashtags(post.getPostHashtags().stream()
                         .map(postHashtag -> HashtagResponse.builder()
                                 .id(postHashtag.getHashtag().getId())
@@ -169,8 +242,10 @@ public class PostServiceImpl implements PostService {
                 .courseId(post.getCourses().stream()
                         .map(postCourse -> postCourse.getCourse().getId())
                         .toList())
+                .upvoteCount(upvoteCount)
+                .commentCount(commentCount)
+                .isUpvoted(isUpvoted)
+                .isSaved(isSaved)
                 .build();
     }
-
-
 }

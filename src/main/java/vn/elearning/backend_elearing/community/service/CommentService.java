@@ -17,5 +17,5 @@ public interface CommentService {
 
     CommentResponse updateComment(Long userId, Long commentId, UpdateCommentRequest request);
 
-    void deleteComment(Long commentId);
+    void deleteComment(Long userId, Long commentId);
 }

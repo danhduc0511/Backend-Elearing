@@ -61,6 +61,10 @@ public class CourseServiceImpl implements CourseService {
     public CreateCourseResponse createCourse(CreateCourseRequest request, Long userId) {
         User teacher = userRepository.findById(userId).
                 orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        // Chỉ giáo viên đang hoạt động mới được tạo khóa học
+        if (teacher.getRole() != UserRole.TEACHER || teacher.getStatus() != UserStatus.ACTIVE) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
         Category category = categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
 

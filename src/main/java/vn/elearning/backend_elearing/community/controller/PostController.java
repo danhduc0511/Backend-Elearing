@@ -6,6 +6,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import vn.elearning.backend_elearing.comon.exception.AppException;
+import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -53,12 +55,13 @@ public class PostController {
     @Operation(summary = "Get a paginated list of posts by course")
     public ApiResponse<PageResponse<PostResponse>> getPostsByCourseId(
             @PathVariable("courseId") @Positive Long courseId,
+            @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "10") @Positive int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String direction) {
         return ApiResponse.success("Lấy danh sách bài viết theo khóa học thành công",
-                postService.getPostsByCourseId(courseId, page, size, sortBy, direction));
+                postService.getPostsByCourseId(courseId, getViewerId(jwt), page, size, sortBy, direction));
     }
 
     @PutMapping("/{postId}")
@@ -67,9 +70,8 @@ public class PostController {
             @PathVariable("postId") @Positive Long postId,
             @Valid @RequestBody UpdatePostRequest request,
             @AuthenticationPrincipal Jwt jwt) {
-        getUserId(jwt);
         return ApiResponse.success("Cập nhật bài viết thành công",
-                postService.updatePost(postId, request));
+                postService.updatePost(getUserId(jwt), postId, request));
     }
 
     @DeleteMapping("/{postId}")
@@ -77,8 +79,7 @@ public class PostController {
     public ApiResponse<Void> deletePost(
             @PathVariable("postId") @Positive Long postId,
             @AuthenticationPrincipal Jwt jwt) {
-        getUserId(jwt);
-        postService.deletePost(postId);
+        postService.deletePost(getUserId(jwt), postId);
         return ApiResponse.success("Xóa bài viết thành công", null);
     }
 
@@ -98,15 +99,33 @@ public class PostController {
     @Operation(summary = "Get posts by user")
     public ApiResponse<List<PostResponse>> getPostsByUserId(
             @PathVariable("userId") @Positive Long userId,
+            @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "10") @Positive int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String direction) {
         return ApiResponse.success("Lấy danh sách bài viết theo người dùng thành công",
-                postService.getPostsByUserId(userId, page, size, sortBy, direction).content());
+                postService.getPostsByUserId(userId, getViewerId(jwt), page, size, sortBy, direction).content());
     }
 
+    // API đọc công khai: khách -> null; token có subject sai -> 401 như các API khác
+    private Long getViewerId(Jwt jwt) {
+        return jwt == null ? null : getUserId(jwt);
+    }
+
+    // Không có JWT hoặc subject không phải userId dương -> 401
     private Long getUserId(Jwt jwt) {
-          return   Long.valueOf(jwt.getSubject());
+        if (jwt == null) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
+        try {
+            long userId = Long.parseLong(jwt.getSubject());
+            if (userId <= 0) {
+                throw new AppException(ErrorCode.UNAUTHENTICATED);
+            }
+            return userId;
+        } catch (NumberFormatException exception) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
     }
 }

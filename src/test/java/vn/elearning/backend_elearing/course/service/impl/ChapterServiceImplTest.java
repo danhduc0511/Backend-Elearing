@@ -114,6 +114,7 @@ class ChapterServiceImplTest {
 
     @Test
     void rejectsMissingChapter() {
+        givenCurrentTeacher();
         when(chapterRepository.findById(11L)).thenReturn(Optional.empty());
 
         assertError(ErrorCode.CHAPTER_NOT_FOUND);
@@ -191,7 +192,12 @@ class ChapterServiceImplTest {
         verifyNoInteractions(chapterRepository);
     }
 
+    private void givenCurrentTeacher() {
+        when(userRepository.findUserByEmail("teacher@example.com")).thenReturn(Optional.of(teacher));
+    }
+
     private void givenOwnedChapter() {
+        givenCurrentTeacher();
         when(chapterRepository.findById(11L)).thenReturn(Optional.of(chapter));
         when(chapterRepository.save(chapter)).thenAnswer(invocation -> {
             chapter.setUpdatedAt(updatedAt);

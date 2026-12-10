@@ -8,14 +8,16 @@ import vn.elearning.backend_elearing.comon.dto.PageResponse;
 public interface PostService {
     PostResponse createPost(CreatePostRequest request, Long userId);
 
+    // viewerId: người đang xem (null nếu là khách) để tính isUpvoted/isSaved
     PageResponse<PostResponse> getPostsByCourseId(
-            Long courseId, int page, int size, String sortBy, String direction);
+            Long courseId, Long viewerId, int page, int size, String sortBy, String direction);
 
-    PostResponse updatePost(Long postId, UpdatePostRequest request);
+    PostResponse updatePost(Long userId, Long postId, UpdatePostRequest request);
 
-    void deletePost(Long postId);
+    void deletePost(Long userId, Long postId);
 
     PageResponse<PostResponse> getMyPosts(Long userId, int page, int size, String sortBy, String direction);
 
-    PageResponse<PostResponse> getPostsByUserId(Long userId, int page, int size, String sortBy, String direction);
+    PageResponse<PostResponse> getPostsByUserId(
+            Long userId, Long viewerId, int page, int size, String sortBy, String direction);
 }
