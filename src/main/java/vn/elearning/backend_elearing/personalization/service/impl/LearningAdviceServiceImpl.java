@@ -139,15 +139,18 @@ public class LearningAdviceServiceImpl implements LearningAdviceService {
     }
 
     private static String describe(NextStep step) {
-        String target = step.type() == NextStepType.PRACTICE
-                ? "bài tập \"" + step.exerciseTitle() + "\" của bài " + step.lessonName()
-                : "bài " + step.lessonName();
+        String target = switch (step.type()) {
+            case PRACTICE -> "bài tập \"" + step.exerciseTitle() + "\" của bài " + step.lessonName();
+            case FIX_MISTAKES -> "các câu đã làm sai";
+            default -> "bài " + step.lessonName();
+        };
         return "- " + label(step.type()) + " " + target + " (khóa " + step.courseTitle() + "): " + step.reason();
     }
 
     private static String label(NextStepType type) {
         return switch (type) {
             case REVIEW -> "Ôn lại";
+            case FIX_MISTAKES -> "Sửa lỗi sai:";
             case CONTINUE -> "Học tiếp";
             case NEXT_LESSON -> "Học mới";
             case PRACTICE -> "Làm";

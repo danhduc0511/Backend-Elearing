@@ -23,6 +23,7 @@ import vn.elearning.backend_elearing.exercises.enums.SubmissionStatus;
 import vn.elearning.backend_elearing.exercises.repository.ExerciseRepository;
 import vn.elearning.backend_elearing.exercises.repository.ExerciseSubmissionRepository;
 import vn.elearning.backend_elearing.exercises.repository.QuestionRepository;
+import vn.elearning.backend_elearing.mistakes.service.MistakeFinder;
 import vn.elearning.backend_elearing.personalization.config.PersonalizationConfig;
 import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse.WeeklyGoal;
@@ -82,6 +83,7 @@ public class PersonalizationServiceImpl implements PersonalizationService {
     private final LessonRepository lessonRepository;
     private final LessonProgressRepository lessonProgressRepository;
     private final LearningProfileRepository learningProfileRepository;
+    private final MistakeFinder mistakeFinder;
     private final Clock clock;
 
     @Override
@@ -226,7 +228,7 @@ public class PersonalizationServiceImpl implements PersonalizationService {
                 .toList();
 
         return NextStepPlanner.plan(infos, progress, weakLessons(report),
-                practices, preferences);
+                practices, preferences, mistakeFinder.openCountByCourse(userId));
     }
 
     // Số bài hoàn thành từ 00:00 thứ Hai tuần này, giờ Việt Nam

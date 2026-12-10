@@ -45,6 +45,31 @@ class NextStepPlannerTest {
     }
 
     @Test
+    void fixMistakesComesAfterReviewWhenEnoughOpenMistakes() {
+        Map<Long, Progress> progress = Map.of(
+                11L, new Progress(true, T1),
+                12L, new Progress(false, T2));
+
+        List<NextStep> steps = NextStepPlanner.plan(List.of(course1), progress,
+                Map.of(11L, 0.25), List.of(), NO_PREFS, Map.of(course1.courseId(), 3L));
+
+        assertThat(steps).extracting(NextStep::type).containsExactly(
+                NextStepType.REVIEW, NextStepType.FIX_MISTAKES, NextStepType.CONTINUE, NextStepType.NEXT_LESSON);
+        NextStep fix = steps.get(1);
+        assertThat(fix.courseId()).isEqualTo(course1.courseId());
+        assertThat(fix.lessonId()).isNull();
+        assertThat(fix.reason()).contains("3 câu");
+    }
+
+    @Test
+    void noFixMistakesBelowThreshold() {
+        List<NextStep> steps = NextStepPlanner.plan(List.of(course1), Map.of(), Map.of(), List.of(), NO_PREFS,
+                Map.of(course1.courseId(), (long) NextStepPlanner.MIN_OPEN_MISTAKES - 1));
+
+        assertThat(steps).extracting(NextStep::type).doesNotContain(NextStepType.FIX_MISTAKES);
+    }
+
+    @Test
     void atMostOneContinuePerCourse_latestUpdatedWins() {
         Map<Long, Progress> progress = Map.of(
                 11L, new Progress(false, T1),
