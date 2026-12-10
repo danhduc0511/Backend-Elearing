@@ -56,7 +56,7 @@ public final class MasteryCalculator {
                 if (!isScorable(q)) {
                     continue;
                 }
-                String tag = displayTag(q.tag());
+                String tag = normalizeTag(q.tag());
                 // Tag là chữ tự do trong ngân hàng của từng khóa: gom theo (khóa, tag không phân biệt hoa thường)
                 String topicKey = attempt.courseId() + "|" + tag.toLowerCase(Locale.ROOT);
                 byTopic.computeIfAbsent(topicKey, k -> new Tally(attempt, tag)).add(q);
@@ -101,7 +101,8 @@ public final class MasteryCalculator {
         return q.earned() != null && q.max() != null && q.max().signum() > 0;
     }
 
-    private static String displayTag(String tag) {
+    // Tag rỗng gộp vào "Chưa phân loại"; dùng chung với sổ lỗi sai
+    public static String normalizeTag(String tag) {
         return tag == null || tag.isBlank() ? UNTAGGED : tag.trim();
     }
 

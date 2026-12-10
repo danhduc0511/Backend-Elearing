@@ -18,6 +18,9 @@ import java.util.Set;
 // Thuần Java, không đọc DB: service chuẩn bị dữ liệu rồi gọi các hàm tĩnh.
 public final class NextStepPlanner {
 
+    // Từ số câu chưa sửa này trở lên mới gợi ý "Sửa lỗi sai" cho khóa
+    public static final int MIN_OPEN_MISTAKES = 3;
+
     public static final int INTEREST_BONUS = 10;
     public static final int LEVEL_BONUS = 5;
 
@@ -55,6 +58,16 @@ public final class NextStepPlanner {
     public static List<NextStep> plan(List<CourseInfo> courses, Map<Long, Progress> progress,
                                       Map<Long, Double> weakLessons, List<Practice> practices,
                                       Preferences preferences) {
+        return plan(courses, progress, weakLessons, practices, preferences, Map.of());
+    }
+
+    /**
+     * @param openMistakes số câu làm sai chưa sửa theo courseId; từ {@link #MIN_OPEN_MISTAKES} câu
+     *                     thì thêm bước FIX_MISTAKES cho khóa (không gắn bài học)
+     */
+    public static List<NextStep> plan(List<CourseInfo> courses, Map<Long, Progress> progress,
+                                      Map<Long, Double> weakLessons, List<Practice> practices,
+                                      Preferences preferences, Map<Long, Long> openMistakes) {
         Map<Long, List<Practice>> practicesByLesson = new HashMap<>();
         practices.forEach(p -> practicesByLesson.computeIfAbsent(p.lessonId(), k -> new ArrayList<>()).add(p));
 
@@ -64,6 +77,15 @@ public final class NextStepPlanner {
             int bonus = bonus(course, preferences);
             Instant lastActivity = lastActivity(course, progress);
             List<LessonInfo> lessons = course.lessons();
+
+            long open = openMistakes.getOrDefault(course.courseId(), 0L);
+            if (open >= MIN_OPEN_MISTAKES) {
+                ranked.add(new Ranked(new NextStep(NextStepType.FIX_MISTAKES,
+                        NextStepType.FIX_MISTAKES.basePriority() + bonus, course.courseId(), course.title(),
+                        null, null, null, null,
+                        "Bạn còn " + open + " câu làm sai chưa sửa, nên ôn lại để không sai lần nữa"),
+                        lastActivity, courseIndex, -1));
+            }
 
             for (int i = 0; i < lessons.size(); i++) {
                 LessonInfo lesson = lessons.get(i);

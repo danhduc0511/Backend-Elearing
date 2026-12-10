@@ -133,6 +133,23 @@ public class SubmissionMapper {
                 .build();
     }
 
+    // Chụp câu ngân hàng (không qua đề) cho lượt ôn tập; điểm lấy điểm mặc định của câu
+    public SubmissionSnapshot.SnapshotQuestion toSnapshotQuestion(Question question, int orderIndex) {
+        List<SubmissionSnapshot.SnapshotOption> options = question.getQuestionType() == QuestionType.ESSAY
+                ? null
+                : question.getOptions().stream().map(this::toSnapshotOption).toList();
+        return SubmissionSnapshot.SnapshotQuestion.builder()
+                .questionId(question.getId())
+                .orderIndex(orderIndex)
+                .content(question.getContent())
+                .questionType(question.getQuestionType())
+                .score(question.getScore())
+                .rubric(question.getRubric())
+                .explanation(question.getExplanation())
+                .options(options)
+                .build();
+    }
+
     private SubmissionSnapshot.SnapshotOption toSnapshotOption(Option option) {
         return SubmissionSnapshot.SnapshotOption.builder()
                 .optionId(option.getId())
@@ -143,7 +160,7 @@ public class SubmissionMapper {
     }
 
     // Câu hỏi cho học viên, bỏ cờ đúng/sai
-    private StartExerciseQuestion toStartQuestion(SubmissionSnapshot.SnapshotQuestion question) {
+    public StartExerciseQuestion toStartQuestion(SubmissionSnapshot.SnapshotQuestion question) {
         List<StartExerciseOption> options = question.options() == null
                 ? null
                 : question.options().stream()
@@ -164,7 +181,7 @@ public class SubmissionMapper {
     }
 
     // Kết quả một câu: tự luận kèm nhận xét AI, trắc nghiệm kèm đáp án và giải thích
-    private QuestionResultResponse toQuestionResult(SubmissionSnapshot.SnapshotQuestion question) {
+    public QuestionResultResponse toQuestionResult(SubmissionSnapshot.SnapshotQuestion question) {
         SubmissionSnapshot.SnapshotAnswer answer = question.answer();
         SubmissionSnapshot.SnapshotResult result = question.result();
 

@@ -28,6 +28,7 @@ import vn.elearning.backend_elearing.exercises.repository.ExerciseRepository;
 import vn.elearning.backend_elearing.exercises.repository.ExerciseSubmissionRepository;
 import vn.elearning.backend_elearing.exercises.repository.QuestionRepository;
 import vn.elearning.backend_elearing.exercises.repository.QuestionRepository.QuestionTag;
+import vn.elearning.backend_elearing.mistakes.service.MistakeFinder;
 import vn.elearning.backend_elearing.personalization.config.PersonalizationConfig;
 import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.RoadmapResponse;
@@ -99,7 +100,7 @@ class PersonalizationServiceImplTest {
         profileRepository = mock(LearningProfileRepository.class);
         service = new PersonalizationServiceImpl(submissionRepository, questionRepository, exerciseRepository,
                 courseRepository, enrollmentRepository, lessonRepository, progressRepository, profileRepository,
-                Clock.fixed(NOW, PersonalizationConfig.ZONE));
+                mock(MistakeFinder.class), Clock.fixed(NOW, PersonalizationConfig.ZONE));
 
         when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
         when(enrollmentRepository.existsByUserIdAndCourseId(USER_ID, 1L)).thenReturn(true);

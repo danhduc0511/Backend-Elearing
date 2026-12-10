@@ -67,6 +67,13 @@ public enum ErrorCode {
     PERSONALIZATION_NOT_ENROLLED(8001, "Bạn chưa đăng ký khóa học này", HttpStatus.FORBIDDEN),
     ADVICE_AI_UNAVAILABLE(8002, "AI tạm thời không tạo được lời khuyên, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
 
+    MISTAKE_NOT_FOUND(8100, "Bạn chưa từng làm sai câu hỏi này", HttpStatus.NOT_FOUND),
+    MISTAKE_EXPLAIN_UNSUPPORTED(8101, "Câu tự luận đã có nhận xét AI khi chấm, không cần giải thích thêm", HttpStatus.BAD_REQUEST),
+    MISTAKE_AI_UNAVAILABLE(8102, "AI tạm thời không giải thích được lỗi sai, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
+    PRACTICE_NOTHING_TO_PRACTICE(8103, "Chưa có câu sai trắc nghiệm nào để ôn trong khóa này", HttpStatus.CONFLICT),
+    PRACTICE_NOT_FOUND(8104, "Không tìm thấy lượt ôn tập", HttpStatus.NOT_FOUND),
+    PRACTICE_ALREADY_SUBMITTED(8105, "Lượt ôn tập này đã nộp", HttpStatus.CONFLICT),
+
     ADMIN_CANNOT_MODIFY_SELF(9000, "Không thể tự khóa hoặc tự đổi vai trò tài khoản của chính mình", HttpStatus.BAD_REQUEST),
     ADMIN_TEACHER_HAS_COURSES(9001, "Giảng viên đang phụ trách khóa học, không thể đổi sang vai trò khác", HttpStatus.CONFLICT),
     ADMIN_COURSE_NOT_PENDING(9002, "Khóa học không ở trạng thái chờ duyệt", HttpStatus.CONFLICT),
