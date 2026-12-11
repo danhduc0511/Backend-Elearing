@@ -17,8 +17,10 @@ import vn.elearning.backend_elearing.course.dto.response.ChapterDetailResponse;
 import vn.elearning.backend_elearing.course.dto.response.ChapterResponse;
 import vn.elearning.backend_elearing.course.dto.response.CourseDetailResponse;
 import vn.elearning.backend_elearing.course.dto.response.CreateCourseResponse;
+import vn.elearning.backend_elearing.course.dto.response.LessonResponse;
 import vn.elearning.backend_elearing.course.dto.response.TeacherCourseSummaryResponse;
 import vn.elearning.backend_elearing.course.entity.Category;
+import vn.elearning.backend_elearing.course.entity.Chapter;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.enums.CourseStaus;
 import vn.elearning.backend_elearing.course.repository.CategoryRepository;
@@ -33,6 +35,7 @@ import vn.elearning.backend_elearing.user.enums.UserStatus;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
 import java.text.Normalizer;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -184,7 +187,22 @@ public class CourseServiceImpl implements CourseService {
                 .findBySlugAndCourseStaus(slug, CourseStaus.PUBLISHED)
                 .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
 
-        return toCourseDetailResponse(course);
+        return toCourseDetailResponse(course, lessonsByChapter(course.getId()));
+    }
+
+    // Bài học của khóa, nhóm theo chương, giữ thứ tự chương → bài
+    private Map<Long, List<LessonResponse>> lessonsByChapter(Long courseId) {
+        return lessonRepository.findOrderedByCourseIds(List.of(courseId)).stream()
+                .collect(Collectors.groupingBy(
+                        lesson -> lesson.getChapter().getId(),
+                        Collectors.mapping(lesson -> LessonResponse.builder()
+                                .id(String.valueOf(lesson.getId()))
+                                .name(lesson.getLessonName())
+                                .orderIndex(lesson.getOrderIndex())
+                                .lessonType(lesson.getLessonType())
+                                .durationSeconds(lesson.getDurationSeconds())
+                                .isFree(lesson.getIsFree())
+                                .build(), Collectors.toList())));
     }
 
     @Override
@@ -269,13 +287,23 @@ public class CourseServiceImpl implements CourseService {
     }
 
     private CourseDetailResponse toCourseDetailResponse(Course course) {
+        return toCourseDetailResponse(course, null);
+    }
+
+    // lessonsByChapter = null: không kèm bài học (danh sách khóa, tạo khóa)
+    private CourseDetailResponse toCourseDetailResponse(
+            Course course, Map<Long, List<LessonResponse>> lessonsByChapter) {
         List<ChapterResponse> chapters = (course.getChapters() !=null)
                 ?course.getChapters().stream()
+                .sorted(Comparator.comparingInt(Chapter::getOrderIndex)
+                        .thenComparing(Chapter::getId))
                 .map( chapter -> ChapterResponse.builder()
                         .id(chapter.getId())
                         .chapterName(chapter.getChapterName())
                         .description(chapter.getDescription())
                         .orderIndex(chapter.getOrderIndex())
+                        .lessons(lessonsByChapter == null ? null
+                                : lessonsByChapter.getOrDefault(chapter.getId(), List.of()))
                         .build())
                 .toList() : List.of();
         return CourseDetailResponse.builder()

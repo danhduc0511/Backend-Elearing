@@ -24,6 +24,16 @@ public interface LessonProgressRepository extends JpaRepository<LessonProgress, 
             """)
     long countCompletedLessons(@Param("userId") Long userId, @Param("courseId") Long courseId);
 
+    // Mã các bài đã hoàn thành trong khóa (trang học đánh dấu bài đã xong)
+    @Query("""
+                SELECT lp.lesson.id
+                FROM LessonProgress lp
+                WHERE lp.lesson.chapter.course.id = :courseId
+                     AND lp.isCompleted = true
+                     AND lp.user.id = :userId
+            """)
+    List<Long> findCompletedLessonIds(@Param("userId") Long userId, @Param("courseId") Long courseId);
+
     // Số bài hoàn thành từ một mốc thời gian (mục tiêu tuần)
     long countByUser_IdAndIsCompletedTrueAndUpdatedAtGreaterThanEqual(Long userId, Instant since);
 

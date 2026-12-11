@@ -19,6 +19,8 @@ import vn.elearning.backend_elearing.course.dto.request.UpdateProgressRequest;
 import vn.elearning.backend_elearing.course.dto.response.CourseProgressResponse;
 import vn.elearning.backend_elearing.course.service.LessonProgressService;
 
+import java.util.List;
+
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -65,7 +67,7 @@ class LessonProgressControllerTest {
     @Test
     void getsCourseProgressForJwtSubject() throws Exception {
         when(service.getCourseProgress(42L, 7L)).thenReturn(
-                new CourseProgressResponse(7L, 4, 2, 50.0, false));
+                new CourseProgressResponse(7L, 4, 2, 50.0, false, List.of(3L, 5L)));
 
         mockMvc.perform(get("/api/v1/courses/7/progress"))
                 .andExpect(status().isOk())
@@ -74,7 +76,8 @@ class LessonProgressControllerTest {
                 .andExpect(jsonPath("$.data.totalLessons").value(4))
                 .andExpect(jsonPath("$.data.completedLessons").value(2))
                 .andExpect(jsonPath("$.data.progress").value(50.0))
-                .andExpect(jsonPath("$.data.isCompleted").value(false));
+                .andExpect(jsonPath("$.data.isCompleted").value(false))
+                .andExpect(jsonPath("$.data.completedLessonIds[1]").value(5));
 
         verify(service).getCourseProgress(42L, 7L);
     }

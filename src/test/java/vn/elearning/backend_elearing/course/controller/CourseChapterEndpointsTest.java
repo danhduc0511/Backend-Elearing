@@ -160,7 +160,7 @@ class CourseChapterEndpointsTest {
     void createsChapterWithMatchingHttpAndBodyStatus() throws Exception {
         CreateChapterRequest request = new CreateChapterRequest("Introduction", null, 7L);
         when(chapterService.createChapter(request))
-                .thenReturn(new ChapterResponse(11L, "Introduction", null, 1));
+                .thenReturn(new ChapterResponse(11L, "Introduction", null, 1, null));
 
         mockMvc.perform(post("/api/v1/chapters").header("Authorization", bearer("TEACHER"))
                         .contentType(MediaType.APPLICATION_JSON)

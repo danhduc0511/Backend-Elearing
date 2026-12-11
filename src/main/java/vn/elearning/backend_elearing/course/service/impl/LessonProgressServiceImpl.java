@@ -95,6 +95,7 @@ public class LessonProgressServiceImpl implements LessonProgressService {
                 .completedLessons(completedLessons)
                 .progress(percent.doubleValue())
                 .isCompleted(isCompleted)
+                .completedLessonIds(lessonProgressRepository.findCompletedLessonIds(userId, courseId))
                 .build();
     }
 

@@ -42,6 +42,7 @@ class EnrollServiceImplTest {
 
     private final User user = User.builder().id(7L).email("student@example.com").build();
     private final Course course = Course.builder().id(3L).title("Java")
+            .slug("java-basic").thumbnailUrl("https://cdn.example.com/java.png")
             .courseStaus(CourseStaus.PUBLISHED).price(new BigDecimal("199000.00")).build();
     private final EnrollCourseRequest request = new EnrollCourseRequest(3L);
 
@@ -67,6 +68,8 @@ class EnrollServiceImplTest {
         assertEquals(11L, response.id());
         assertEquals(new BigDecimal(price), response.pricePaid());
         assertEquals(enrolledAt, response.enrolledAt());
+        assertEquals("java-basic", response.courseSlug());
+        assertEquals("https://cdn.example.com/java.png", response.thumbnailUrl());
         verify(enrollmentRepository).existsByUserIdAndCourseId(7L, 3L);
         verify(enrollmentRepository).save(any(Enrollment.class));
     }

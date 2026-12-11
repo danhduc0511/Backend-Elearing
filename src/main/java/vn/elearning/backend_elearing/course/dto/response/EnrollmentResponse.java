@@ -13,6 +13,8 @@ public record EnrollmentResponse(
         String userEmail,
         Long courseId,
         String courseTitle,
+        String courseSlug,
+        String thumbnailUrl,
         BigDecimal pricePaid,
         EnrollmentStatus status,
         Instant enrolledAt

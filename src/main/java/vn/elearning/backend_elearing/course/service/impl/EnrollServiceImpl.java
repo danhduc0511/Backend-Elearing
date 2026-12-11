@@ -77,6 +77,8 @@ public class EnrollServiceImpl implements EnrollService {
                 .userEmail(enrollment.getUserId().getEmail())
                 .courseId(enrollment.getCourseId().getId())
                 .courseTitle(enrollment.getCourseId().getTitle())
+                .courseSlug(enrollment.getCourseId().getSlug())
+                .thumbnailUrl(enrollment.getCourseId().getThumbnailUrl())
                 .pricePaid(enrollment.getPricePaid())
                 .status(enrollment.getStatus())
                 .enrolledAt(enrollment.getCreatedAt())
