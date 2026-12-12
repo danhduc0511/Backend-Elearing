@@ -71,6 +71,8 @@ public class SecurityConfig {
                                 ).permitAll()
                                 // Toàn bộ API quản trị chỉ dành cho tài khoản ADMIN; vai trò khác nhận 403.
                                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                                // Trợ lý AI tìm khóa học chỉ dành cho học viên
+                                .requestMatchers("/api/v1/ai/course-assistant/**").hasRole("STUDENT")
                                 .anyRequest().authenticated()
                         )
                 .exceptionHandling(ex -> ex.accessDeniedHandler(new CustomAccessDeniedHandler()))

@@ -31,6 +31,8 @@ spring:
       chat:
         model: ${AI_MODEL:openai/gpt-oss-120b}
         temperature: 0.1
+        # Không gửi lại reasoning_content sau lượt gọi tool: Groq từ chối trường này (trợ lý tìm khóa học)
+        replay-reasoning-content: false
     # Chỉ dùng chat, tắt các model OpenAI khác
     model:
       embedding: none

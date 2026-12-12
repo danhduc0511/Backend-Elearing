@@ -78,6 +78,8 @@ public enum ErrorCode {
     SKIP_TEST_LESSON_DONE(8201, "Bạn đã học xong hoặc đã chứng minh bài này, không cần kiểm tra vượt", HttpStatus.CONFLICT),
     SKIP_TEST_COOLDOWN(8202, "Bạn vừa kiểm tra chưa đạt, vui lòng thử lại sau 24 giờ", HttpStatus.CONFLICT),
     SKIP_TEST_NOT_FOUND(8203, "Không tìm thấy lượt kiểm tra vượt", HttpStatus.NOT_FOUND),
+
+    COURSE_ASSISTANT_AI_UNAVAILABLE(8300, "Trợ lý AI tạm thời không trả lời được, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
     SKIP_TEST_ALREADY_SUBMITTED(8204, "Lượt kiểm tra vượt này đã nộp", HttpStatus.CONFLICT),
 
     ADMIN_CANNOT_MODIFY_SELF(9000, "Không thể tự khóa hoặc tự đổi vai trò tài khoản của chính mình", HttpStatus.BAD_REQUEST),
