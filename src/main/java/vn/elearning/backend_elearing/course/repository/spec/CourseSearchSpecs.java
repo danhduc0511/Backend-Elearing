@@ -24,9 +24,21 @@ public final class CourseSearchSpecs {
 
     public static Specification<Course> publishedMatching(String keyword, Long categoryId, CourseLevel level,
                                                           BigDecimal maxPrice, Long excludeEnrolledOf) {
+        return matching(keyword, categoryId, level, maxPrice, notEnrolledBy(excludeEnrolledOf));
+    }
+
+    // Cùng bộ lọc nhưng chỉ lấy khóa học viên đã đăng ký: để trợ lý nói "bạn đã đăng ký" thay vì "không có"
+    public static Specification<Course> publishedMatchingEnrolledBy(String keyword, Long categoryId, CourseLevel level,
+                                                                    BigDecimal maxPrice, Long userId) {
+        Objects.requireNonNull(userId, "userId");
+        return matching(keyword, categoryId, level, maxPrice, enrolledBy(userId));
+    }
+
+    private static Specification<Course> matching(String keyword, Long categoryId, CourseLevel level,
+                                                  BigDecimal maxPrice, Specification<Course> enrollment) {
         return Specification.allOf(Stream.of(
                         published(), keywordLike(keyword), categoryEquals(categoryId),
-                        levelEquals(level), priceAtMost(maxPrice), notEnrolledBy(excludeEnrolledOf))
+                        levelEquals(level), priceAtMost(maxPrice), enrollment)
                 .filter(Objects::nonNull)
                 .toList());
     }
@@ -75,13 +87,18 @@ public final class CourseSearchSpecs {
         if (userId == null) {
             return null;
         }
+        return Specification.not(enrolledBy(userId));
+    }
+
+    // Khóa học viên đã đăng ký (trừ lượt đã hủy)
+    private static Specification<Course> enrolledBy(Long userId) {
         return (root, query, cb) -> {
             Subquery<Long> enrolled = query.subquery(Long.class);
             var e = enrolled.from(Enrollment.class);
             enrolled.select(e.get("courseId").get("id"))
                     .where(cb.equal(e.get("userId").get("id"), userId),
                             cb.notEqual(e.get("status"), EnrollmentStatus.CANCELLED));
-            return cb.not(root.get("id").in(enrolled));
+            return root.get("id").in(enrolled);
         };
     }
 

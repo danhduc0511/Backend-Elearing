@@ -34,6 +34,7 @@ public class CourseAssistantTools {
     // Khóa ToolContext: Collection<CourseHit> có thể ghi, nhận mọi kết quả searchCourses trong lượt
     public static final String FOUND_COURSES = "foundCourses";
     static final int MAX_RESULTS = 10;
+    static final int MAX_ALREADY_ENROLLED = 5;
     static final int MAX_DESCRIPTION = 200;
 
     private final CourseRepository courseRepository;
@@ -44,6 +45,10 @@ public class CourseAssistantTools {
                             String categoryName, String teacherName, int durationHours) {
     }
 
+    // courses: khóa chưa đăng ký để đề xuất; alreadyEnrolled: tên khóa khớp bộ lọc mà học viên đã đăng ký
+    public record SearchResult(List<CourseHit> courses, List<String> alreadyEnrolled) {
+    }
+
     public record CategoryHit(Long id, String title) {
     }
 
@@ -51,9 +56,10 @@ public class CourseAssistantTools {
                                  EnrollmentStatus status) {
     }
 
-    @Tool(description = "Tìm khóa học đã xuất bản mà học viên chưa đăng ký, tối đa 10 kết quả, mới nhất trước. "
+    @Tool(description = "Tìm khóa học đã xuất bản. courses: khóa học viên chưa đăng ký, tối đa 10, mới nhất trước. "
+            + "alreadyEnrolled: tên khóa khớp cùng điều kiện mà học viên đã đăng ký. "
             + "Mọi tham số đều không bắt buộc; bỏ trống để không lọc theo tham số đó.")
-    public List<CourseHit> searchCourses(
+    public SearchResult searchCourses(
             @ToolParam(required = false, description = "Từ khóa ngắn, 1-2 từ chính (vd: python, sql, spring), tìm trong tên, mô tả và danh mục; khớp khi có một từ trùng") String keyword,
             @ToolParam(required = false, description = "Id danh mục lấy từ listCategories") Long categoryId,
             @ToolParam(required = false, description = "Cấp độ: BEGINNER, INTERMEDIATE hoặc ADVANCED") CourseLevel level,
@@ -61,16 +67,22 @@ public class CourseAssistantTools {
             @ToolParam(required = false, description = "true để chỉ lấy khóa miễn phí") Boolean freeOnly,
             ToolContext toolContext) {
         BigDecimal priceCap = Boolean.TRUE.equals(freeOnly) ? BigDecimal.ZERO : maxPrice;
-        var spec = CourseSearchSpecs.publishedMatching(keyword, categoryId, level, priceCap, userId(toolContext));
-        var page = PageRequest.of(0, MAX_RESULTS, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
-        List<CourseHit> hits = courseRepository.findAll(spec, page).stream().map(CourseAssistantTools::toHit).toList();
+        Long userId = userId(toolContext);
+        Sort newestFirst = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+        var spec = CourseSearchSpecs.publishedMatching(keyword, categoryId, level, priceCap, userId);
+        List<CourseHit> hits = courseRepository.findAll(spec, PageRequest.of(0, MAX_RESULTS, newestFirst))
+                .stream().map(CourseAssistantTools::toHit).toList();
+        var enrolledSpec = CourseSearchSpecs.publishedMatchingEnrolledBy(keyword, categoryId, level, priceCap, userId);
+        List<String> alreadyEnrolled = courseRepository
+                .findAll(enrolledSpec, PageRequest.of(0, MAX_ALREADY_ENROLLED, newestFirst))
+                .stream().map(Course::getTitle).toList();
         // Ghi lại khóa đã tìm được trong lượt này để service dùng khi phải chuyển câu trả lời chữ thường sang JSON
         if (toolContext.getContext().get(FOUND_COURSES) instanceof Collection<?> found) {
             @SuppressWarnings("unchecked")
             Collection<CourseHit> sink = (Collection<CourseHit>) found;
             sink.addAll(hits);
         }
-        return hits;
+        return new SearchResult(hits, alreadyEnrolled);
     }
 
     @Tool(description = "Danh sách danh mục khóa học (id, tên)")

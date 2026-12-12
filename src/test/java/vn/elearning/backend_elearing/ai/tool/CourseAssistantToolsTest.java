@@ -26,6 +26,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 class CourseAssistantToolsTest {
@@ -50,11 +51,10 @@ class CourseAssistantToolsTest {
     @SuppressWarnings("unchecked")
     void searchCourses_mapsHitsAndLimitsToTenNewestFirst() {
         Course course = course(1L, "Java cơ bản", "x".repeat(300));
-        when(courseRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(course)));
+        stubSearch(List.of(course), List.of());
 
         List<CourseAssistantTools.CourseHit> hits =
-                tools.searchCourses("java", null, CourseLevel.BEGINNER, null, true, CONTEXT);
+                tools.searchCourses("java", null, CourseLevel.BEGINNER, null, true, CONTEXT).courses();
 
         assertEquals(1, hits.size());
         CourseAssistantTools.CourseHit hit = hits.getFirst();
@@ -65,16 +65,50 @@ class CourseAssistantToolsTest {
         assertEquals(CourseAssistantTools.MAX_DESCRIPTION + 1, hit.description().length());
 
         ArgumentCaptor<Pageable> page = ArgumentCaptor.forClass(Pageable.class);
-        verify(courseRepository).findAll(any(Specification.class), page.capture());
-        assertEquals(CourseAssistantTools.MAX_RESULTS, page.getValue().getPageSize());
-        assertEquals(Sort.Direction.DESC, page.getValue().getSort().getOrderFor("createdAt").getDirection());
+        verify(courseRepository, times(2)).findAll(any(Specification.class), page.capture());
+        Pageable suggestions = page.getAllValues().getFirst();
+        assertEquals(CourseAssistantTools.MAX_RESULTS, suggestions.getPageSize());
+        assertEquals(Sort.Direction.DESC, suggestions.getSort().getOrderFor("createdAt").getDirection());
+    }
+
+    @Test
+    void searchCourses_listsMatchingCoursesAlreadyEnrolledSeparately() {
+        // Học viên đã đăng ký mọi khóa SQL: không còn khóa để đề xuất, nhưng trợ lý phải biết để báo "đã đăng ký"
+        stubSearch(List.of(), List.of(course(5L, "Khóa SQL thử", null), course(6L, "SQL từ cơ bản", null)));
+
+        CourseAssistantTools.SearchResult result = tools.searchCourses("sql", null, null, null, true, CONTEXT);
+
+        assertTrue(result.courses().isEmpty());
+        assertEquals(List.of("Khóa SQL thử", "SQL từ cơ bản"), result.alreadyEnrolled());
+    }
+
+    @Test
+    void searchCourses_doesNotRecordAlreadyEnrolledIntoFoundCourses() {
+        stubSearch(List.of(), List.of(course(5L, "Khóa SQL thử", null)));
+        List<CourseAssistantTools.CourseHit> found = new java.util.ArrayList<>();
+        ToolContext context = new ToolContext(Map.of(
+                CourseAssistantTools.USER_ID, USER_ID, CourseAssistantTools.FOUND_COURSES, found));
+
+        tools.searchCourses("sql", null, null, null, null, context);
+
+        assertTrue(found.isEmpty());
+    }
+
+    // Lượt đề xuất lấy trang MAX_RESULTS, lượt khóa đã đăng ký lấy trang MAX_ALREADY_ENROLLED
+    @SuppressWarnings("unchecked")
+    private void stubSearch(List<Course> suggestions, List<Course> enrolled) {
+        when(courseRepository.findAll(any(Specification.class),
+                argThat((Pageable p) -> p != null && p.getPageSize() == CourseAssistantTools.MAX_RESULTS)))
+                .thenReturn(new PageImpl<>(suggestions));
+        when(courseRepository.findAll(any(Specification.class),
+                argThat((Pageable p) -> p != null && p.getPageSize() == CourseAssistantTools.MAX_ALREADY_ENROLLED)))
+                .thenReturn(new PageImpl<>(enrolled));
     }
 
     @Test
     @SuppressWarnings("unchecked")
     void searchCourses_recordsHitsIntoFoundCoursesOfContext() {
-        when(courseRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(course(1L, "Java cơ bản", null))));
+        stubSearch(List.of(course(1L, "Java cơ bản", null)), List.of());
         List<CourseAssistantTools.CourseHit> found = new java.util.ArrayList<>();
         ToolContext context = new ToolContext(Map.of(
                 CourseAssistantTools.USER_ID, USER_ID, CourseAssistantTools.FOUND_COURSES, found));
