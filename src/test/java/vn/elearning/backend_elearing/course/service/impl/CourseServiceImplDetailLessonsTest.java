@@ -22,12 +22,17 @@ import vn.elearning.backend_elearing.course.repository.LessonRepository;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /** Chi tiết khóa theo slug trả kèm bài học của từng chương, xếp theo thứ tự. */
@@ -59,7 +64,7 @@ class CourseServiceImplDetailLessonsTest {
                 .id(5L)
                 .slug("sql")
                 .teacher(User.builder().id(1L).build())
-                .category(Category.builder().id(2L).build())
+                .category(Category.builder().id(2L).title("Cơ sở dữ liệu").build())
                 .chapters(new ArrayList<>(List.of(second, first, empty)))
                 .build();
         when(courseRepository.findBySlugAndCourseStaus("sql", CourseStaus.PUBLISHED))
@@ -78,6 +83,24 @@ class CourseServiceImplDetailLessonsTest {
         assertEquals("JOIN", chapters.get(1).lessons().get(0).name());
         assertEquals(LessonType.DOCUMENT, chapters.get(1).lessons().get(0).lessonType());
         assertTrue(chapters.get(2).lessons().isEmpty());
+        assertEquals("Cơ sở dữ liệu", detail.categoryName());
+    }
+
+    @Test
+    void publishedCourseListIncludesCategoryName() {
+        Course course = Course.builder()
+                .id(7L)
+                .slug("docker")
+                .teacher(User.builder().id(1L).build())
+                .category(Category.builder().id(3L).title("DevOps & Cloud").build())
+                .build();
+        when(courseRepository.findByCourseStaus(eq(CourseStaus.PUBLISHED), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(course)));
+
+        CourseDetailResponse item = service.getAllCourse(1, 50, "createdAt", "desc").content().getFirst();
+
+        assertEquals(3L, item.categoryId());
+        assertEquals("DevOps & Cloud", item.categoryName());
     }
 
     private Lesson lesson(Long id, String name, int order, Chapter chapter) {

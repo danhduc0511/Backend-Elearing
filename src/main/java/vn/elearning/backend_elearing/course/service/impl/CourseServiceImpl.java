@@ -320,6 +320,7 @@ public class CourseServiceImpl implements CourseService {
                 .chapters(chapters)
                 .teacherId(course.getTeacher().getId())
                 .categoryId(course.getCategory().getId())
+                .categoryName(course.getCategory().getTitle())
                 .build();
     }
 

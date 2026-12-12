@@ -22,6 +22,8 @@ public record CourseDetailResponse(
         CourseStaus courseStaus,
         List<ChapterResponse> chapters,
         Long teacherId,
-        Long categoryId
+        Long categoryId,
+        // Tên danh mục: FE lọc khóa theo danh mục mà không phải gọi thêm API danh mục
+        String categoryName
 ) {
 }
