@@ -21,8 +21,10 @@ import vn.elearning.backend_elearing.personalization.dto.request.UpdateLearningP
 import vn.elearning.backend_elearing.personalization.dto.response.AdviceResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.LearningProfileResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse;
+import vn.elearning.backend_elearing.personalization.dto.response.LessonResourcesResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.RoadmapResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.WeakTopicsResponse;
+import vn.elearning.backend_elearing.personalization.service.CourseJourneyService;
 import vn.elearning.backend_elearing.personalization.service.LearningAdviceService;
 import vn.elearning.backend_elearing.personalization.service.LearningProfileService;
 import vn.elearning.backend_elearing.personalization.service.PersonalizationService;
@@ -36,6 +38,7 @@ public class PersonalizationController {
     private final LearningProfileService learningProfileService;
     private final PersonalizationService personalizationService;
     private final LearningAdviceService learningAdviceService;
+    private final CourseJourneyService courseJourneyService;
 
     @GetMapping("/profile")
     @Operation(summary = "Lấy hồ sơ học tập; chưa có thì trả mặc định (isDefault = true)")
@@ -69,6 +72,17 @@ public class PersonalizationController {
     ) {
         return ApiResponse.success("Lấy lộ trình khóa học thành công",
                 personalizationService.getRoadmap(JwtUser.userId(jwt), courseId));
+    }
+
+    @GetMapping("/courses/{courseId}/roadmap/lessons/{lessonId}")
+    @Operation(summary = "Tài nguyên một bài trên lộ trình: nội dung chính, kiểm tra vượt, tài liệu, bài tập")
+    public ApiResponse<LessonResourcesResponse> getLessonResources(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable("courseId") @Positive Long courseId,
+            @PathVariable("lessonId") @Positive Long lessonId
+    ) {
+        return ApiResponse.success("Lấy tài nguyên bài học thành công",
+                courseJourneyService.getLessonResources(JwtUser.userId(jwt), courseId, lessonId));
     }
 
     @PostMapping("/advice")

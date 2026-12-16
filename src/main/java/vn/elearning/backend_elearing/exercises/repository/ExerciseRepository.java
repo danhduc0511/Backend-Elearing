@@ -30,6 +30,9 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
     List<Exercise> findWithLessonByCourseIds(@Param("courseIds") Collection<Long> courseIds,
                                              @Param("status") ExerciseStatus status);
 
+    // Bài tập theo trạng thái của một bài học (tài nguyên một bài trên lộ trình)
+    List<Exercise> findByLesson_IdAndStatusOrderByIdAsc(Long lessonId, ExerciseStatus status);
+
     // Lọc đề trong các khóa của giảng viên teacherId theo các tham số tùy chọn.
     // Fetch join bài học → chương → khóa học trong cùng query (chỉ quan hệ ManyToOne nên phân trang vẫn chạy ở DB);
     // countQuery riêng để câu đếm không phải fetch.

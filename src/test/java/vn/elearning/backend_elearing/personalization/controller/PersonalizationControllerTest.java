@@ -12,6 +12,10 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import vn.elearning.backend_elearing.document.enums.DocumentFileType;
+import vn.elearning.backend_elearing.course.enums.LessonType;
+import vn.elearning.backend_elearing.personalization.dto.response.LessonResourcesResponse;
+import vn.elearning.backend_elearing.personalization.service.CourseJourneyService;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.exception.GlobalExceptionHandler;
@@ -55,6 +59,7 @@ class PersonalizationControllerTest {
     private LearningProfileService profileService;
     private PersonalizationService personalizationService;
     private LearningAdviceService adviceService;
+    private CourseJourneyService journeyService;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -62,8 +67,10 @@ class PersonalizationControllerTest {
         profileService = mock(LearningProfileService.class);
         personalizationService = mock(PersonalizationService.class);
         adviceService = mock(LearningAdviceService.class);
+        journeyService = mock(CourseJourneyService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(
-                        new PersonalizationController(profileService, personalizationService, adviceService))
+                        new PersonalizationController(profileService, personalizationService, adviceService,
+                                journeyService))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -160,6 +167,37 @@ class PersonalizationControllerTest {
                 .andExpect(jsonPath("$.data.weeklyGoal.percent").value(25))
                 .andExpect(jsonPath("$.data.nextSteps[0].type").value("REVIEW"))
                 .andExpect(jsonPath("$.data.nextSteps[0].priority").value(100));
+    }
+
+    @Test
+    void getsLessonResources() throws Exception {
+        when(journeyService.getLessonResources(42L, 1L, 11L)).thenReturn(LessonResourcesResponse.builder()
+                .lessonId(11L).lessonName("Truy vấn").chapterId(100L).chapterName("Chương 1")
+                .status(LessonStatus.IN_PROGRESS)
+                .content(new LessonResourcesResponse.Content(LessonType.VIDEO, 1200, 540, 45, false, null))
+                .skipTest(new LessonResourcesResponse.SkipTestInfo(true, false, null, null, null))
+                .documents(List.of(new LessonResourcesResponse.DocumentItem(5L, "Tóm tắt",
+                        DocumentFileType.PDF, 419840L)))
+                .exercises(List.of())
+                .build());
+
+        mockMvc.perform(get(BASE + "/courses/1/roadmap/lessons/11"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Lấy tài nguyên bài học thành công"))
+                .andExpect(jsonPath("$.data.content.watchedPercent").value(45))
+                .andExpect(jsonPath("$.data.skipTest.available").value(true))
+                .andExpect(jsonPath("$.data.documents[0].fileType").value("PDF"))
+                .andExpect(jsonPath("$.data.documents[0].fileUrl").doesNotExist());
+    }
+
+    @Test
+    void lessonResources_lessonOutsideCourse_returns404() throws Exception {
+        when(journeyService.getLessonResources(42L, 1L, 99L))
+                .thenThrow(new AppException(ErrorCode.LESSON_NOT_FOUND));
+
+        mockMvc.perform(get(BASE + "/courses/1/roadmap/lessons/99"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(2004));
     }
 
     @Test
