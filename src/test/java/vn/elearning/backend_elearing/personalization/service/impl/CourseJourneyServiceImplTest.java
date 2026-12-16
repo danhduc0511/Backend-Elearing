@@ -2,6 +2,13 @@ package vn.elearning.backend_elearing.personalization.service.impl;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import vn.elearning.backend_elearing.personalization.enums.JourneyEventType;
+import vn.elearning.backend_elearing.personalization.dto.response.JourneyResponse;
+import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
+import vn.elearning.backend_elearing.course.repository.CourseRepository;
+import vn.elearning.backend_elearing.course.entity.Enrollment;
+import vn.elearning.backend_elearing.course.entity.Course;
+import vn.elearning.backend_elearing.course.entity.Chapter;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.entity.Lesson;
@@ -38,6 +45,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -55,6 +64,8 @@ class CourseJourneyServiceImplTest {
     private ExerciseRepository exerciseRepository;
     private ExerciseSubmissionRepository submissionRepository;
     private SkipTestRepository skipTestRepository;
+    private CourseRepository courseRepository;
+    private EnrollmentRepository enrollmentRepository;
     private CourseJourneyServiceImpl service;
 
     @BeforeEach
@@ -66,8 +77,11 @@ class CourseJourneyServiceImplTest {
         exerciseRepository = mock(ExerciseRepository.class);
         submissionRepository = mock(ExerciseSubmissionRepository.class);
         skipTestRepository = mock(SkipTestRepository.class);
+        courseRepository = mock(CourseRepository.class);
+        enrollmentRepository = mock(EnrollmentRepository.class);
         service = new CourseJourneyServiceImpl(personalizationService, lessonRepository, progressRepository,
-                documentRepository, exerciseRepository, submissionRepository, skipTestRepository);
+                documentRepository, exerciseRepository, submissionRepository, skipTestRepository,
+                courseRepository, enrollmentRepository);
 
         // Khóa 1: chương 100 có bài 11 (đang học) và 12
         when(personalizationService.getRoadmap(USER_ID, 1L)).thenReturn(RoadmapResponse.builder()
@@ -155,6 +169,63 @@ class CourseJourneyServiceImplTest {
         assertThat(response.documents()).isEmpty();
         assertThat(response.exercises()).isEmpty();
         verifyNoInteractions(submissionRepository);
+    }
+
+    @Test
+    void journey_notEnrolled_throws8001() {
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(course()));
+        when(enrollmentRepository.findByUserIdAndCourseId(USER_ID, 1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getJourney(USER_ID, 1L, 20))
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ErrorCode.PERSONALIZATION_NOT_ENROLLED);
+    }
+
+    @Test
+    void journey_resubmissionMakesOneMilestone_andOldProgressFallsBackToUpdatedAt() {
+        givenJourneyCourse();
+        LessonProgress old = LessonProgress.builder().lesson(lesson11()).isCompleted(true).build();
+        old.setUpdatedAt(T1);
+        LessonProgress watching = LessonProgress.builder().lesson(Lesson.builder().id(12L).build())
+                .isCompleted(false).build();
+        when(progressRepository.findByUserInCourses(eq(USER_ID), anyCollection())).thenReturn(List.of(old, watching));
+        AttemptRow first = row(9L, 11L, GradingStatus.GRADED, "7", T1);
+        AttemptRow again = row(9L, 11L, GradingStatus.GRADED, "9", T2);
+        when(submissionRepository.findAttemptsInCourse(USER_ID, 1L, SubmissionStatus.COMPLETED))
+                .thenReturn(List.of(first, again));
+        when(exerciseRepository.findWithLessonByCourseIds(anyCollection(), eq(ExerciseStatus.PUBLISHED)))
+                .thenReturn(List.of(Exercise.builder().id(9L).title("Giải thích").lesson(lesson11()).build()));
+        when(skipTestRepository.findInCourseByStatus(USER_ID, 1L, SkipTestStatus.PASSED)).thenReturn(List.of());
+
+        JourneyResponse response = service.getJourney(USER_ID, 1L, 500);
+
+        // Cùng thời điểm T1: mốc bài học đứng trên mốc bài tập
+        assertThat(response.events()).extracting(JourneyResponse.Event::type).containsExactly(
+                JourneyEventType.LESSON_COMPLETED, JourneyEventType.EXERCISE_PASSED, JourneyEventType.ENROLLED);
+        assertThat(response.events().get(0).at()).isEqualTo(T1);
+        assertThat(response.events().get(1).score()).isEqualByComparingTo("7");
+        assertThat(response.summary().exercisesPassed()).isEqualTo(1);
+    }
+
+    private void givenJourneyCourse() {
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(course()));
+        Enrollment enrollment = Enrollment.builder().build();
+        enrollment.setCreatedAt(Instant.parse("2026-11-30T00:00:00Z"));
+        when(enrollmentRepository.findByUserIdAndCourseId(USER_ID, 1L)).thenReturn(Optional.of(enrollment));
+        when(lessonRepository.findOrderedByCourseIds(anyCollection())).thenReturn(List.of(lesson11(),
+                Lesson.builder().id(12L).lessonName("Chỉ mục").chapter(chapter()).build()));
+    }
+
+    private static Course course() {
+        return Course.builder().id(1L).title("Khóa SQL").build();
+    }
+
+    private static Chapter chapter() {
+        return Chapter.builder().id(100L).chapterName("Chương 1").course(course()).build();
+    }
+
+    private static Lesson lesson11() {
+        return Lesson.builder().id(11L).lessonName("Truy vấn").chapter(chapter()).build();
     }
 
     private static AttemptRow row(Long exerciseId, Long lessonId, GradingStatus grading, String score, Instant at) {

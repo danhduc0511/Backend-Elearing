@@ -12,6 +12,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import vn.elearning.backend_elearing.personalization.enums.JourneyEventType;
+import vn.elearning.backend_elearing.personalization.dto.response.JourneyResponse;
 import vn.elearning.backend_elearing.document.enums.DocumentFileType;
 import vn.elearning.backend_elearing.course.enums.LessonType;
 import vn.elearning.backend_elearing.personalization.dto.response.LessonResourcesResponse;
@@ -198,6 +200,21 @@ class PersonalizationControllerTest {
         mockMvc.perform(get(BASE + "/courses/1/roadmap/lessons/99"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(2004));
+    }
+
+    @Test
+    void getsJourneyWithDefaultLimit() throws Exception {
+        when(journeyService.getJourney(42L, 1L, 20)).thenReturn(new JourneyResponse(
+                new JourneyResponse.Summary(1, 0, 0, 0),
+                List.of(new JourneyResponse.Event(JourneyEventType.LESSON_COMPLETED,
+                        java.time.Instant.parse("2026-12-02T00:00:00Z"), 100L, 11L, null, "Truy vấn", null, null))));
+
+        mockMvc.perform(get(BASE + "/courses/1/journey"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Lấy hành trình học tập thành công"))
+                .andExpect(jsonPath("$.data.summary.lessonsCompleted").value(1))
+                .andExpect(jsonPath("$.data.events[0].type").value("LESSON_COMPLETED"))
+                .andExpect(jsonPath("$.data.events[0].lessonId").value(11));
     }
 
     @Test

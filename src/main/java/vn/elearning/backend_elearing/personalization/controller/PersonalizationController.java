@@ -3,6 +3,8 @@ package vn.elearning.backend_elearing.personalization.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,6 +23,7 @@ import vn.elearning.backend_elearing.personalization.dto.request.UpdateLearningP
 import vn.elearning.backend_elearing.personalization.dto.response.AdviceResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.LearningProfileResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse;
+import vn.elearning.backend_elearing.personalization.dto.response.JourneyResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.LessonResourcesResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.RoadmapResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.WeakTopicsResponse;
@@ -83,6 +86,17 @@ public class PersonalizationController {
     ) {
         return ApiResponse.success("Lấy tài nguyên bài học thành công",
                 courseJourneyService.getLessonResources(JwtUser.userId(jwt), courseId, lessonId));
+    }
+
+    @GetMapping("/courses/{courseId}/journey")
+    @Operation(summary = "Hành trình học tập trong một khóa: tổng kết + các mốc, mới nhất trước")
+    public ApiResponse<JourneyResponse> getJourney(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable("courseId") @Positive Long courseId,
+            @RequestParam(value = "limit", defaultValue = "20") @Min(1) @Max(100) int limit
+    ) {
+        return ApiResponse.success("Lấy hành trình học tập thành công",
+                courseJourneyService.getJourney(JwtUser.userId(jwt), courseId, limit));
     }
 
     @PostMapping("/advice")

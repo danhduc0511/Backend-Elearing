@@ -53,4 +53,14 @@ public interface SkipTestRepository extends JpaRepository<SkipTest, Long> {
     List<Long> findLessonIdsByStatus(@Param("userId") Long userId,
                                      @Param("lessonIds") Collection<Long> lessonIds,
                                      @Param("status") SkipTestStatus status);
+
+    // Lượt theo trạng thái trong một khóa, cũ nhất trước (dòng thời gian hành trình)
+    @Query("""
+            SELECT s FROM SkipTest s
+            WHERE s.user.id = :userId AND s.status = :status AND s.lesson.chapter.course.id = :courseId
+            ORDER BY s.submittedAt ASC
+            """)
+    List<SkipTest> findInCourseByStatus(@Param("userId") Long userId,
+                                        @Param("courseId") Long courseId,
+                                        @Param("status") SkipTestStatus status);
 }

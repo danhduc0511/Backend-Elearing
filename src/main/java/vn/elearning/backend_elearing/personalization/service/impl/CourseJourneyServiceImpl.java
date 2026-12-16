@@ -5,6 +5,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
+import vn.elearning.backend_elearing.course.entity.Course;
+import vn.elearning.backend_elearing.course.entity.Enrollment;
+import vn.elearning.backend_elearing.course.repository.CourseRepository;
+import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
+import vn.elearning.backend_elearing.exercises.entity.Exercise;
+import vn.elearning.backend_elearing.personalization.dto.response.JourneyResponse;
+import vn.elearning.backend_elearing.personalization.service.JourneyBuilder;
+import vn.elearning.backend_elearing.personalization.service.JourneyBuilder.ExercisePass;
+import vn.elearning.backend_elearing.personalization.service.JourneyBuilder.LessonRef;
+import vn.elearning.backend_elearing.personalization.service.JourneyBuilder.SkipPass;
 import vn.elearning.backend_elearing.course.entity.Lesson;
 import vn.elearning.backend_elearing.course.entity.LessonProgress;
 import vn.elearning.backend_elearing.course.repository.LessonProgressRepository;
@@ -31,6 +41,10 @@ import vn.elearning.backend_elearing.skiptests.entity.SkipTest;
 import vn.elearning.backend_elearing.skiptests.enums.SkipTestStatus;
 import vn.elearning.backend_elearing.skiptests.repository.SkipTestRepository;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -46,6 +60,10 @@ public class CourseJourneyServiceImpl implements CourseJourneyService {
     private final ExerciseRepository exerciseRepository;
     private final ExerciseSubmissionRepository exerciseSubmissionRepository;
     private final SkipTestRepository skipTestRepository;
+    private final CourseRepository courseRepository;
+    private final EnrollmentRepository enrollmentRepository;
+
+    static final int MAX_JOURNEY_EVENTS = 100;
 
     @Override
     @Transactional(readOnly = true)
@@ -78,6 +96,59 @@ public class CourseJourneyServiceImpl implements CourseJourneyService {
                         .toList())
                 .exercises(exercises(userId, courseId, lessonId))
                 .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public JourneyResponse getJourney(Long userId, Long courseId, int limit) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+        Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.PERSONALIZATION_NOT_ENROLLED));
+
+        List<LessonRef> lessons = lessonRepository.findOrderedByCourseIds(List.of(courseId)).stream()
+                .map(l -> new LessonRef(l.getId(), l.getLessonName(),
+                        l.getChapter().getId(), l.getChapter().getChapterName()))
+                .toList();
+        // Dữ liệu cũ thiếu completed_at thì lấy lần cập nhật cuối
+        Map<Long, Instant> completions = new HashMap<>();
+        lessonProgressRepository.findByUserInCourses(userId, List.of(courseId)).stream()
+                .filter(p -> Boolean.TRUE.equals(p.getIsCompleted()))
+                .forEach(p -> completions.put(p.getLesson().getId(),
+                        p.getCompletedAt() != null ? p.getCompletedAt() : p.getUpdatedAt()));
+
+        return JourneyBuilder.build(course.getTitle(), enrollment.getCreatedAt(), lessons, completions,
+                exercisePasses(userId, courseId), skipPasses(userId, courseId),
+                Math.min(Math.max(limit, 1), MAX_JOURNEY_EVENTS));
+    }
+
+    // Lượt đạt đầu tiên của mỗi bài tập đã xuất bản (nộp lại không tạo mốc mới)
+    private List<ExercisePass> exercisePasses(Long userId, Long courseId) {
+        Map<Long, List<Attempt>> attempts = exerciseSubmissionRepository
+                .findAttemptsInCourse(userId, courseId, SubmissionStatus.COMPLETED).stream()
+                .map(r -> new Attempt(r.getExerciseId(), r.getGradingStatus(), r.getScore(), r.getMaxScore(),
+                        r.getSubmittedAt()))
+                .collect(Collectors.groupingBy(Attempt::exerciseId));
+        if (attempts.isEmpty()) {
+            return List.of();
+        }
+        List<ExercisePass> passes = new ArrayList<>();
+        for (Exercise e : exerciseRepository.findWithLessonByCourseIds(List.of(courseId), ExerciseStatus.PUBLISHED)) {
+            RoadmapRules.summarize(attempts.getOrDefault(e.getId(), List.of())).firstPassed()
+                    .ifPresent(a -> passes.add(new ExercisePass(e.getId(), e.getLesson().getId(), e.getTitle(),
+                            a.score(), a.maxScore(), a.submittedAt())));
+        }
+        return passes;
+    }
+
+    // Lượt kiểm tra vượt đạt đầu tiên của mỗi bài
+    private List<SkipPass> skipPasses(Long userId, Long courseId) {
+        Map<Long, SkipPass> first = new LinkedHashMap<>();
+        for (SkipTest s : skipTestRepository.findInCourseByStatus(userId, courseId, SkipTestStatus.PASSED)) {
+            first.putIfAbsent(s.getLesson().getId(), new SkipPass(s.getLesson().getId(), s.getCorrectCount(),
+                    s.getTotalQuestions(), s.getSubmittedAt()));
+        }
+        return List.copyOf(first.values());
     }
 
     private static Content content(Lesson lesson, LessonProgress progress) {
