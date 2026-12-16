@@ -62,4 +62,31 @@ public interface ExerciseSubmissionRepository extends JpaRepository<ExerciseSubm
     List<ExerciseSubmission> findWithLessonByUser(@Param("userId") Long userId,
                                                   @Param("status") SubmissionStatus status,
                                                   @Param("gradingStatus") GradingStatus gradingStatus);
+
+    // Lượt đã nộp của học viên trong một khóa, chỉ lấy cột cần cho lộ trình (một query cho cả khóa)
+    @Query("""
+            SELECT s.exercise.id AS exerciseId, s.exercise.lesson.id AS lessonId,
+                   s.gradingStatus AS gradingStatus, s.score AS score, s.maxScore AS maxScore,
+                   s.submittedAt AS submittedAt
+            FROM ExerciseSubmission s
+            WHERE s.user.id = :userId AND s.status = :status
+              AND s.exercise.lesson.chapter.course.id = :courseId
+            """)
+    List<AttemptRow> findAttemptsInCourse(@Param("userId") Long userId,
+                                          @Param("courseId") Long courseId,
+                                          @Param("status") SubmissionStatus status);
+
+    interface AttemptRow {
+        Long getExerciseId();
+
+        Long getLessonId();
+
+        GradingStatus getGradingStatus();
+
+        java.math.BigDecimal getScore();
+
+        java.math.BigDecimal getMaxScore();
+
+        java.time.Instant getSubmittedAt();
+    }
 }

@@ -15,6 +15,7 @@ import vn.elearning.backend_elearing.course.repository.CourseRepository;
 import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
 import vn.elearning.backend_elearing.course.repository.LessonProgressRepository;
 import vn.elearning.backend_elearing.course.repository.LessonRepository;
+import vn.elearning.backend_elearing.exercises.entity.Exercise;
 import vn.elearning.backend_elearing.exercises.entity.ExerciseSubmission;
 import vn.elearning.backend_elearing.exercises.entity.SubmissionSnapshot.SnapshotQuestion;
 import vn.elearning.backend_elearing.exercises.enums.ExerciseStatus;
@@ -35,6 +36,7 @@ import vn.elearning.backend_elearing.personalization.dto.response.RoadmapRespons
 import vn.elearning.backend_elearing.personalization.dto.response.RoadmapResponse.LessonItem;
 import vn.elearning.backend_elearing.personalization.dto.response.WeakTopicsResponse;
 import vn.elearning.backend_elearing.personalization.entity.LearningProfile;
+import vn.elearning.backend_elearing.personalization.enums.ExerciseState;
 import vn.elearning.backend_elearing.personalization.enums.LessonStatus;
 import vn.elearning.backend_elearing.personalization.enums.MasteryLevel;
 import vn.elearning.backend_elearing.personalization.repository.LearningProfileRepository;
@@ -54,6 +56,8 @@ import vn.elearning.backend_elearing.personalization.service.NextStepPlanner.Pra
 import vn.elearning.backend_elearing.personalization.service.NextStepPlanner.Preferences;
 import vn.elearning.backend_elearing.personalization.service.NextStepPlanner.Progress;
 import vn.elearning.backend_elearing.personalization.service.PersonalizationService;
+import vn.elearning.backend_elearing.personalization.service.RoadmapRules;
+import vn.elearning.backend_elearing.personalization.service.RoadmapRules.Attempt;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -100,40 +104,103 @@ public class PersonalizationServiceImpl implements PersonalizationService {
     @Override
     @Transactional(readOnly = true)
     public RoadmapResponse getRoadmap(Long userId, Long courseId) {
-        Course course = requireEnrolledCourse(userId, courseId);
+        Course course = requireCourse(courseId);
+        Enrollment enrollment = requireEnrollment(userId, courseId);
 
-        CourseInfo info = courseInfo(course, lessonRepository.findOrderedByCourseIds(List.of(courseId)));
-        Map<Long, Progress> progress = progressOf(userId, List.of(courseId));
+        List<Lesson> lessons = lessonRepository.findOrderedByCourseIds(List.of(courseId));
+        CourseInfo info = courseInfo(course, lessons);
+        List<LessonProgress> progressRows = lessonProgressRepository.findByUserInCourses(userId, List.of(courseId));
+        Map<Long, Progress> progress = progressOf(progressRows);
+        Map<Long, LessonProgress> progressByLesson = byLessonId(progressRows);
         Set<Long> weakLessonIds = weakLessons(masteryReport(userId, courseId)).keySet();
         Map<Long, Availability> skipTests = skipTestFinder.availability(userId, lessonIdsOf(List.of(info)),
                 doneLessonIds(progress));
         Set<Long> proven = provenOf(skipTests);
         Map<Long, LessonStatus> statuses = NextStepPlanner.lessonStatuses(info, progress, weakLessonIds, proven);
+        Map<Long, List<ExerciseState>> exerciseStates = exerciseStatesByLesson(userId, courseId);
 
         // Gom bài theo chương, giữ thứ tự lộ trình
-        Map<Long, ChapterItem> chapters = new LinkedHashMap<>();
-        for (LessonInfo lesson : info.lessons()) {
-            chapters.computeIfAbsent(lesson.chapterId(),
-                            id -> new ChapterItem(id, lesson.chapterName(), new ArrayList<>()))
-                    .lessons().add(new LessonItem(lesson.lessonId(), lesson.lessonName(),
-                            statuses.get(lesson.lessonId()),
-                            skipTests.containsKey(lesson.lessonId())
-                                    && skipTests.get(lesson.lessonId()).available()));
+        Map<Long, List<LessonItem>> lessonsByChapter = new LinkedHashMap<>();
+        Map<Long, String> chapterNames = new HashMap<>();
+        for (Lesson lesson : lessons) {
+            Long lessonId = lesson.getId();
+            LessonProgress p = progressByLesson.get(lessonId);
+            List<ExerciseState> states = exerciseStates.getOrDefault(lessonId, List.of());
+            int passed = (int) states.stream().filter(st -> st == ExerciseState.PASSED).count();
+            chapterNames.putIfAbsent(lesson.getChapter().getId(), lesson.getChapter().getChapterName());
+            lessonsByChapter.computeIfAbsent(lesson.getChapter().getId(), id -> new ArrayList<>())
+                    .add(new LessonItem(lessonId, lesson.getLessonName(), statuses.get(lessonId),
+                            skipTests.containsKey(lessonId) && skipTests.get(lessonId).available(),
+                            RoadmapRules.watchedPercent(lesson.getLessonType(), lesson.getDurationSeconds(),
+                                    p == null ? null : p.getWatchedSeconds()),
+                            states.size(), passed, RoadmapRules.worst(states)));
         }
+        List<ChapterItem> chapters = lessonsByChapter.entrySet().stream().map(e -> {
+            int done = (int) e.getValue().stream().filter(l -> isCompleted(progress, l.lessonId())).count();
+            int size = e.getValue().size();
+            return new ChapterItem(e.getKey(), chapterNames.get(e.getKey()), size, done,
+                    RoadmapRules.percent(done, size), e.getValue());
+        }).toList();
 
         int total = info.lessons().size();
-        int completed = (int) info.lessons().stream()
-                .map(l -> progress.get(l.lessonId()))
-                .filter(p -> p != null && p.completed())
-                .count();
+        int completed = (int) info.lessons().stream().filter(l -> isCompleted(progress, l.lessonId())).count();
         return RoadmapResponse.builder()
                 .courseId(course.getId())
                 .courseTitle(course.getTitle())
                 .totalLessons(total)
                 .completedLessons(completed)
-                .progressPercent(total == 0 ? 0 : Math.round(completed * 1000.0 / total) / 10.0)
-                .chapters(List.copyOf(chapters.values()))
+                .progressPercent(RoadmapRules.percent(completed, total))
+                .enrolledAt(enrollment.getCreatedAt())
+                .nextLessonId(NextStepPlanner.nextLesson(info, progress, proven)
+                        .map(LessonInfo::lessonId).orElse(null))
+                .currentLessonId(NextStepPlanner.continueLesson(info, progress, proven)
+                        .map(LessonInfo::lessonId).orElse(null))
+                .chapters(chapters)
                 .build();
+    }
+
+    private static boolean isCompleted(Map<Long, Progress> progress, Long lessonId) {
+        Progress p = progress.get(lessonId);
+        return p != null && p.completed();
+    }
+
+    private Course requireCourse(Long courseId) {
+        return courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+    }
+
+    // Lượt ghi danh của chính người học; chưa ghi danh → 8001
+    private Enrollment requireEnrollment(Long userId, Long courseId) {
+        return enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.PERSONALIZATION_NOT_ENROLLED));
+    }
+
+    // Lượt đã nộp trong khóa, gom theo bài tập (một query)
+    private Map<Long, List<Attempt>> attemptsByExercise(Long userId, Long courseId) {
+        return exerciseSubmissionRepository.findAttemptsInCourse(userId, courseId, SubmissionStatus.COMPLETED)
+                .stream()
+                .map(r -> new Attempt(r.getExerciseId(), r.getGradingStatus(), r.getScore(), r.getMaxScore(),
+                        r.getSubmittedAt()))
+                .collect(Collectors.groupingBy(Attempt::exerciseId));
+    }
+
+    // Trạng thái từng bài tập đã xuất bản, gom theo bài học
+    private Map<Long, List<ExerciseState>> exerciseStatesByLesson(Long userId, Long courseId) {
+        List<Exercise> exercises = exerciseRepository
+                .findWithLessonByCourseIds(List.of(courseId), ExerciseStatus.PUBLISHED);
+        if (exercises.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<Attempt>> attempts = attemptsByExercise(userId, courseId);
+        return exercises.stream().collect(Collectors.groupingBy(e -> e.getLesson().getId(),
+                Collectors.mapping(e -> RoadmapRules.summarize(attempts.getOrDefault(e.getId(), List.of())).state(),
+                        Collectors.toList())));
+    }
+
+    private static Map<Long, LessonProgress> byLessonId(List<LessonProgress> rows) {
+        Map<Long, LessonProgress> map = new HashMap<>();
+        rows.forEach(p -> map.put(p.getLesson().getId(), p));
+        return map;
     }
 
     @Override
@@ -298,8 +365,12 @@ public class PersonalizationServiceImpl implements PersonalizationService {
     }
 
     private Map<Long, Progress> progressOf(Long userId, Collection<Long> courseIds) {
+        return progressOf(lessonProgressRepository.findByUserInCourses(userId, courseIds));
+    }
+
+    private static Map<Long, Progress> progressOf(List<LessonProgress> rows) {
         Map<Long, Progress> progress = new HashMap<>();
-        for (LessonProgress p : lessonProgressRepository.findByUserInCourses(userId, courseIds)) {
+        for (LessonProgress p : rows) {
             progress.put(p.getLesson().getId(),
                     new Progress(Boolean.TRUE.equals(p.getIsCompleted()), p.getUpdatedAt()));
         }

@@ -26,6 +26,7 @@ import vn.elearning.backend_elearing.exercises.enums.GradingStatus;
 import vn.elearning.backend_elearing.exercises.enums.SubmissionStatus;
 import vn.elearning.backend_elearing.exercises.repository.ExerciseRepository;
 import vn.elearning.backend_elearing.exercises.repository.ExerciseSubmissionRepository;
+import vn.elearning.backend_elearing.exercises.repository.ExerciseSubmissionRepository.AttemptRow;
 import vn.elearning.backend_elearing.exercises.repository.QuestionRepository;
 import vn.elearning.backend_elearing.exercises.repository.QuestionRepository.QuestionTag;
 import vn.elearning.backend_elearing.mistakes.service.MistakeFinder;
@@ -38,6 +39,7 @@ import vn.elearning.backend_elearing.personalization.dto.response.RoadmapRespons
 import vn.elearning.backend_elearing.personalization.dto.response.RoadmapResponse.LessonItem;
 import vn.elearning.backend_elearing.personalization.dto.response.WeakTopicsResponse;
 import vn.elearning.backend_elearing.personalization.entity.LearningProfile;
+import vn.elearning.backend_elearing.personalization.enums.ExerciseState;
 import vn.elearning.backend_elearing.personalization.enums.LessonStatus;
 import vn.elearning.backend_elearing.personalization.enums.MasteryLevel;
 import vn.elearning.backend_elearing.personalization.enums.NextStepType;
@@ -111,6 +113,9 @@ class PersonalizationServiceImplTest {
 
         when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
         when(enrollmentRepository.existsByUserIdAndCourseId(USER_ID, 1L)).thenReturn(true);
+        Enrollment enrollment = Enrollment.builder().courseId(course).build();
+        enrollment.setCreatedAt(T1);
+        when(enrollmentRepository.findByUserIdAndCourseId(USER_ID, 1L)).thenReturn(Optional.of(enrollment));
         when(enrollmentRepository.findWithCourseByUser(USER_ID, EnrollmentStatus.ACTIVE))
                 .thenReturn(List.of(Enrollment.builder().courseId(course).build()));
         when(lessonRepository.findOrderedByCourseIds(anyCollection()))
@@ -176,7 +181,7 @@ class PersonalizationServiceImplTest {
 
     @Test
     void roadmap_notEnrolled_throws8001() {
-        when(enrollmentRepository.existsByUserIdAndCourseId(USER_ID, 1L)).thenReturn(false);
+        when(enrollmentRepository.findByUserIdAndCourseId(USER_ID, 1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getRoadmap(USER_ID, 1L))
                 .extracting(e -> ((AppException) e).getErrorCode())
@@ -215,6 +220,50 @@ class PersonalizationServiceImplTest {
                     .containsExactly(LessonStatus.DONE, LessonStatus.PROVEN, LessonStatus.NEXT);
             assertThat(c.lessons()).extracting(LessonItem::skipTestAvailable).containsExactly(false, false, true);
         });
+    }
+
+    @Test
+    void roadmap_addsEnrolledAtCurrentNextChapterPercentWatchedAndExercises() {
+        lesson12.setDurationSeconds(600);
+        LessonProgress watching = progress(lesson12, false, T2);
+        watching.setWatchedSeconds(300);
+        givenProgress(progress(lesson11, true, T1), watching);
+        when(exerciseRepository.findWithLessonByCourseIds(anyCollection(), eq(ExerciseStatus.PUBLISHED)))
+                .thenReturn(List.of(exercise201));
+        AttemptRow pending = attemptRow(201L, GradingStatus.PENDING, null, T2);
+        when(submissionRepository.findAttemptsInCourse(USER_ID, 1L, SubmissionStatus.COMPLETED))
+                .thenReturn(List.of(pending));
+
+        RoadmapResponse response = service.getRoadmap(USER_ID, 1L);
+
+        assertThat(response.enrolledAt()).isEqualTo(T1);
+        assertThat(response.currentLessonId()).isEqualTo(12L);
+        assertThat(response.nextLessonId()).isEqualTo(13L);
+        assertThat(response.chapters()).singleElement().satisfies(c -> {
+            assertThat(c.totalLessons()).isEqualTo(3);
+            assertThat(c.completedLessons()).isEqualTo(1);
+            assertThat(c.percent()).isEqualTo(33.3);
+            LessonItem first = c.lessons().get(0);
+            assertThat(first.exerciseCount()).isEqualTo(1);
+            assertThat(first.exercisesPassed()).isZero();
+            assertThat(first.exerciseState()).isEqualTo(ExerciseState.PENDING);
+            assertThat(first.watchedPercent()).isNull();
+            LessonItem second = c.lessons().get(1);
+            assertThat(second.watchedPercent()).isEqualTo(50);
+            assertThat(second.exerciseCount()).isZero();
+            assertThat(second.exerciseState()).isNull();
+        });
+    }
+
+    @Test
+    void roadmap_nothingLearned_firstLessonIsNext() {
+        RoadmapResponse response = service.getRoadmap(USER_ID, 1L);
+
+        assertThat(response.completedLessons()).isZero();
+        assertThat(response.currentLessonId()).isNull();
+        assertThat(response.nextLessonId()).isEqualTo(11L);
+        assertThat(response.chapters()).singleElement()
+                .satisfies(c -> assertThat(c.percent()).isZero());
     }
 
     @Test
@@ -333,6 +382,16 @@ class PersonalizationServiceImplTest {
         LessonProgress p = LessonProgress.builder().lesson(lesson).isCompleted(completed).build();
         p.setUpdatedAt(updatedAt);
         return p;
+    }
+
+    private static AttemptRow attemptRow(Long exerciseId, GradingStatus grading, String score, Instant at) {
+        AttemptRow row = mock(AttemptRow.class);
+        when(row.getExerciseId()).thenReturn(exerciseId);
+        when(row.getGradingStatus()).thenReturn(grading);
+        when(row.getScore()).thenReturn(score == null ? null : new BigDecimal(score));
+        when(row.getMaxScore()).thenReturn(BigDecimal.TEN);
+        when(row.getSubmittedAt()).thenReturn(at);
+        return row;
     }
 
     private static QuestionTag tag(Long id, String tag) {
