@@ -19,21 +19,18 @@ import vn.elearning.backend_elearing.course.repository.LessonRepository;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
-import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 class LessonProgressServiceImplTest {
-    private static final Instant NOW = Instant.parse("2026-12-16T03:00:00Z");
-    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
-
     private LessonProgressRepository progressRepository;
     private LessonRepository lessonRepository;
     private UserRepository userRepository;
@@ -49,7 +46,7 @@ class LessonProgressServiceImplTest {
         enrollmentRepository = mock(EnrollmentRepository.class);
         courseRepository = mock(CourseRepository.class);
         service = new LessonProgressServiceImpl(progressRepository, lessonRepository,
-                userRepository, enrollmentRepository, courseRepository, CLOCK);
+                userRepository, enrollmentRepository, courseRepository);
     }
 
     @Test
@@ -98,9 +95,12 @@ class LessonProgressServiceImplTest {
         givenEnrolledLesson();
         when(progressRepository.findByUserIdAndLessonId(42L, 21L)).thenReturn(Optional.empty());
 
+        Instant before = Instant.now();
         service.upsertProgress(42L, 21L, new UpdateProgressRequest(300, true));
 
-        assertEquals(NOW, savedProgress().getCompletedAt());
+        Instant completedAt = savedProgress().getCompletedAt();
+        assertNotNull(completedAt);
+        assertFalse(completedAt.isBefore(before));
     }
 
     @Test
