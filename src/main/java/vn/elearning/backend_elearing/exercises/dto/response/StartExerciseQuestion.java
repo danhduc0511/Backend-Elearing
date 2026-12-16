@@ -16,6 +16,7 @@ public record StartExerciseQuestion(
         QuestionType questionType,
         BigDecimal score,
         int orderIndex,
-        List<StartExerciseOption> options // null với câu tự luận
+        List<StartExerciseOption> options, // null với câu tự luận, CODE
+        StartCodeQuestion code             // chỉ câu CODE
 ) {
 }

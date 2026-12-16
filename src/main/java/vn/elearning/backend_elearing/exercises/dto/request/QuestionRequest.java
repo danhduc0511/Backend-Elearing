@@ -33,7 +33,17 @@ public record QuestionRequest(
         @Size(max = 5000, message = "Hướng dẫn chấm tối đa 5000 ký tự")
         String rubric,
 
-        // Câu trắc nghiệm cần >= 2 lựa chọn; câu tự luận để trống
-        List<@NotNull(message = "Lựa chọn không được để trống") @Valid OptionRequest> options
+        // Câu trắc nghiệm cần >= 2 lựa chọn; câu tự luận, CODE để trống
+        List<@NotNull(message = "Lựa chọn không được để trống") @Valid OptionRequest> options,
+
+        // Bắt buộc với câu CODE, câu khác phải null
+        @Valid
+        CodeQuestionRequest code
 ) {
+
+    // Câu trắc nghiệm, tự luận: không có phần code
+    public QuestionRequest(String content, QuestionType questionType, BigDecimal score, String explanation,
+                           String rubric, List<OptionRequest> options) {
+        this(content, questionType, score, explanation, rubric, options, null);
+    }
 }

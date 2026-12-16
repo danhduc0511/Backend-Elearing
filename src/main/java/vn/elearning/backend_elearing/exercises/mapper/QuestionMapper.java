@@ -2,20 +2,29 @@ package vn.elearning.backend_elearing.exercises.mapper;
 
 import org.springframework.stereotype.Component;
 import vn.elearning.backend_elearing.course.entity.Course;
+import vn.elearning.backend_elearing.exercises.dto.request.CodeQuestionRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.OptionRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.QuestionRequest;
+import vn.elearning.backend_elearing.exercises.dto.request.TestCaseRequest;
 import vn.elearning.backend_elearing.exercises.dto.response.BankQuestionResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.BankQuestionSummaryResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.CodeQuestionDetail;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionDetail;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionOptionDetail;
+import vn.elearning.backend_elearing.exercises.dto.response.TestCaseDetail;
+import vn.elearning.backend_elearing.exercises.entity.CodeConfig;
 import vn.elearning.backend_elearing.exercises.entity.ExerciseQuestion;
 import vn.elearning.backend_elearing.exercises.entity.Option;
 import vn.elearning.backend_elearing.exercises.entity.Question;
+import vn.elearning.backend_elearing.exercises.entity.QuestionTestCase;
+import vn.elearning.backend_elearing.exercises.enums.CodeLanguage;
 import vn.elearning.backend_elearing.exercises.enums.Difficulty;
 import vn.elearning.backend_elearing.exercises.enums.QuestionType;
 import vn.elearning.backend_elearing.user.entity.User;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static vn.elearning.backend_elearing.comon.util.TextUtils.stripToNull;
 
@@ -23,9 +32,10 @@ import static vn.elearning.backend_elearing.comon.util.TextUtils.stripToNull;
 @Component
 public class QuestionMapper {
 
-    // Request (đã hợp lệ) → câu ngân hàng kèm lựa chọn; câu tự luận bỏ giải thích, câu trắc nghiệm bỏ rubric
+    // Request (đã hợp lệ) → câu ngân hàng kèm lựa chọn hoặc test; câu tự luận bỏ giải thích, câu khác bỏ rubric
     public Question toEntity(QuestionRequest request, Course course, User createdBy, Difficulty difficulty, String tag) {
         boolean essay = request.questionType() == QuestionType.ESSAY;
+        boolean code = request.questionType() == QuestionType.CODE;
         Question question = Question.builder()
                 .course(course)
                 .createdBy(createdBy)
@@ -36,8 +46,14 @@ public class QuestionMapper {
                 .score(request.score())
                 .explanation(essay ? null : stripToNull(request.explanation()))
                 .rubric(essay ? request.rubric().strip() : null)
+                .codeConfig(code ? toCodeConfig(request.code()) : null)
                 .build();
-        if (!essay) {
+        if (code) {
+            List<TestCaseRequest> testCases = request.code().testCases();
+            for (int i = 0; i < testCases.size(); i++) {
+                question.getTestCases().add(toTestCase(testCases.get(i), i + 1, question));
+            }
+        } else if (!essay) {
             List<OptionRequest> options = request.options();
             for (int i = 0; i < options.size(); i++) {
                 question.getOptions().add(toOption(options.get(i), i + 1, question));
@@ -46,7 +62,7 @@ public class QuestionMapper {
         return question;
     }
 
-    // Ghi đè câu có sẵn bằng dữ liệu mới; lựa chọn cũ phải được xóa (và flush) trước khi gọi
+    // Ghi đè câu có sẵn bằng dữ liệu mới; lựa chọn và test cũ phải được xóa (và flush) trước khi gọi
     public void updateEntity(Question question, QuestionRequest request, Difficulty difficulty, String tag) {
         Question source = toEntity(request, question.getCourse(), question.getCreatedBy(), difficulty, tag);
         question.setQuestionType(source.getQuestionType());
@@ -56,9 +72,14 @@ public class QuestionMapper {
         question.setTag(source.getTag());
         question.setExplanation(source.getExplanation());
         question.setRubric(source.getRubric());
+        question.setCodeConfig(source.getCodeConfig());
         source.getOptions().forEach(option -> {
             option.setQuestion(question);
             question.getOptions().add(option);
+        });
+        source.getTestCases().forEach(testCase -> {
+            testCase.setQuestion(question);
+            question.getTestCases().add(testCase);
         });
     }
 
@@ -74,6 +95,7 @@ public class QuestionMapper {
                 .explanation(question.getExplanation())
                 .rubric(question.getRubric())
                 .options(toOptionDetails(question))
+                .code(toCodeDetail(question))
                 .exerciseCount(exerciseCount)
                 .createdAt(question.getCreatedAt())
                 .updatedAt(question.getUpdatedAt())
@@ -108,12 +130,13 @@ public class QuestionMapper {
                 .explanation(question.getExplanation())
                 .rubric(question.getRubric())
                 .options(toOptionDetails(question))
+                .code(toCodeDetail(question))
                 .build();
     }
 
-    // Lựa chọn kèm đáp án đúng; null với câu tự luận
+    // Lựa chọn kèm đáp án đúng; null với câu tự luận, CODE
     public List<QuestionOptionDetail> toOptionDetails(Question question) {
-        if (question.getQuestionType() == QuestionType.ESSAY) {
+        if (question.getQuestionType() == QuestionType.ESSAY || question.getQuestionType() == QuestionType.CODE) {
             return null;
         }
         return question.getOptions().stream()
@@ -124,6 +147,51 @@ public class QuestionMapper {
                         .isCorrect(option.getIsCorrect())
                         .build())
                 .toList();
+    }
+
+    // Phần code đầy đủ cho giảng viên (lời giải mẫu, SQL setup, mọi test); null với câu không phải CODE
+    public CodeQuestionDetail toCodeDetail(Question question) {
+        CodeConfig config = question.getCodeConfig();
+        if (question.getQuestionType() != QuestionType.CODE || config == null) {
+            return null;
+        }
+        List<TestCaseDetail> testCases = question.getTestCases().stream()
+                .map(testCase -> new TestCaseDetail(String.valueOf(testCase.getId()), testCase.getOrderIndex(),
+                        testCase.getInput(), testCase.getExpectedOutput(), testCase.getIsSample()))
+                .toList();
+        return new CodeQuestionDetail(config.languages(), config.starterCode() == null ? Map.of() : config.starterCode(),
+                config.solutionLanguage(), config.solutionCode(), config.sqlSetup(), config.effectiveTimeLimitMs(), testCases);
+    }
+
+    // Request (đã hợp lệ) → cấu hình lưu JSONB; bỏ code khởi đầu rỗng, thời gian mặc định 2000 ms
+    public CodeConfig toCodeConfig(CodeQuestionRequest request) {
+        Map<CodeLanguage, String> starterCode = new LinkedHashMap<>();
+        if (request.starterCode() != null) {
+            request.starterCode().forEach((language, source) -> {
+                if (source != null && !source.isBlank()) {
+                    starterCode.put(language, source);
+                }
+            });
+        }
+        boolean hasSolution = request.solutionCode() != null && !request.solutionCode().isBlank();
+        return CodeConfig.builder()
+                .languages(List.copyOf(request.languages()))
+                .starterCode(starterCode)
+                .solutionLanguage(hasSolution ? request.solutionLanguage() : null)
+                .solutionCode(hasSolution ? request.solutionCode() : null)
+                .sqlSetup(stripToNull(request.sqlSetup()))
+                .timeLimitMs(request.timeLimitMs() == null ? CodeConfig.DEFAULT_TIME_LIMIT_MS : request.timeLimitMs())
+                .build();
+    }
+
+    private QuestionTestCase toTestCase(TestCaseRequest request, int orderIndex, Question question) {
+        return QuestionTestCase.builder()
+                .question(question)
+                .orderIndex(orderIndex)
+                .input(request.input() == null ? "" : request.input())
+                .expectedOutput(request.expectedOutput())
+                .isSample(request.sample())
+                .build();
     }
 
     private Option toOption(OptionRequest request, int orderIndex, Question question) {

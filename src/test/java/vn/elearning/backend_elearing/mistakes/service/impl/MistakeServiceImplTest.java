@@ -89,7 +89,7 @@ class MistakeServiceImplTest {
 
         service = new MistakeServiceImpl(finder, sessionRepository, questionRepository, courseRepository,
                 enrollmentRepository, userRepository, new SubmissionMapper(), new SubmissionAnswerValidator(),
-                new SubmissionGrader(mock(EssayGradingService.class)), Clock.fixed(NOW, ZoneOffset.UTC));
+                new SubmissionGrader(mock(EssayGradingService.class), null), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     // ---- Sổ lỗi sai ----

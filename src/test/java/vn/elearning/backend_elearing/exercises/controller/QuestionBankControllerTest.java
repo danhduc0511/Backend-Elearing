@@ -11,11 +11,15 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import vn.elearning.backend_elearing.coderunner.service.CodeRunService;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.exception.GlobalExceptionHandler;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportError;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.RunCaseResult;
+import vn.elearning.backend_elearing.exercises.dto.response.RunCodeResponse;
+import vn.elearning.backend_elearing.exercises.enums.RunStatus;
 import vn.elearning.backend_elearing.exercises.excel.QuestionExcelFormat;
 import vn.elearning.backend_elearing.exercises.service.QuestionBankService;
 
@@ -39,12 +43,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class QuestionBankControllerTest {
 
     private QuestionBankService service;
+    private CodeRunService codeRunService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         service = mock(QuestionBankService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new QuestionBankController(service))
+        codeRunService = mock(CodeRunService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new QuestionBankController(service, codeRunService))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -126,5 +132,48 @@ class QuestionBankControllerTest {
                 .andExpect(header().string("Content-Disposition",
                         org.hamcrest.Matchers.startsWith("attachment; filename=\"mau-ngan-hang-cau-hoi.xlsx\"")))
                 .andExpect(content().bytes(new byte[]{1, 2, 3}));
+    }
+
+    private static final String VERIFY_BODY = """
+            {"code": {"languages": ["PYTHON"], "solutionLanguage": "PYTHON", "solutionCode": "print(input())",
+              "testCases": [{"input": "1", "expectedOutput": "1", "sample": true},
+                            {"input": "2", "expectedOutput": "2", "sample": false}]}}
+            """;
+
+    @Test
+    void verifyCode_returnsRunResults() throws Exception {
+        when(codeRunService.verify(any(), eq(5L))).thenReturn(new RunCodeResponse(List.of(
+                new RunCaseResult(1, RunStatus.ACCEPTED, "1", "1", "1\n", "", 20L))));
+
+        mockMvc.perform(post("/api/v1/question-bank/code/verify")
+                        .contentType(MediaType.APPLICATION_JSON).content(VERIFY_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.results[0].status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.data.results[0].timeMs").value(20));
+    }
+
+    @Test
+    void verifyCode_rejectsMissingTestCases() throws Exception {
+        mockMvc.perform(post("/api/v1/question-bank/code/verify")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\": {\"languages\": [\"PYTHON\"], \"testCases\": []}}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(codeRunService);
+    }
+
+    @Test
+    void verifyCode_mapsRunnerErrors() throws Exception {
+        when(codeRunService.verify(any(), eq(5L)))
+                .thenThrow(new AppException(ErrorCode.CODE_RUNNER_UNAVAILABLE))
+                .thenThrow(new AppException(ErrorCode.CODE_RUN_RATE_LIMITED));
+
+        mockMvc.perform(post("/api/v1/question-bank/code/verify")
+                        .contentType(MediaType.APPLICATION_JSON).content(VERIFY_BODY))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(5017));
+        mockMvc.perform(post("/api/v1/question-bank/code/verify")
+                        .contentType(MediaType.APPLICATION_JSON).content(VERIFY_BODY))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value(5018));
     }
 }

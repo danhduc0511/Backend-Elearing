@@ -9,3 +9,17 @@ spring:
     import: optional:file:.env[.properties]
 
 
+
+# Máy chạy code cho bài tập lập trình (docker-compose.piston.yml); phiên bản khớp scripts/dev/piston-install.ps1
+code-runner:
+  base-url: ${CODE_RUNNER_URL:http://localhost:2000}
+  request-timeout: 30s
+  max-parallel: 4
+  run-rate-limit: 10
+  languages:
+    PYTHON:     { piston: python,     version: "3.12.0",  file: main.py,   name: "Python 3.12" }
+    CPP:        { piston: "c++",      version: "10.2.0",  file: main.cpp,  name: "C++ (GCC 10)" }
+    JAVA:       { piston: java,       version: "15.0.2",  file: Main.java, name: "Java 15" }
+    C:          { piston: c,          version: "10.2.0",  file: main.c,    name: "C (GCC 10)" }
+    JAVASCRIPT: { piston: javascript, version: "20.11.1", file: main.js,   name: "JavaScript (Node 20)" }
+    SQL:        { piston: sqlite3,    version: "3.36.0",  file: main.sql,  name: "SQL (SQLite 3)" }

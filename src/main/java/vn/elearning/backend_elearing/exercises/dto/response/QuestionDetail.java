@@ -18,6 +18,7 @@ public record QuestionDetail(
         int orderIndex,
         String explanation,
         String rubric,
-        List<QuestionOptionDetail> options // null với câu tự luận
+        List<QuestionOptionDetail> options, // null với câu tự luận, CODE
+        CodeQuestionDetail code             // chỉ câu CODE
 ) {
 }

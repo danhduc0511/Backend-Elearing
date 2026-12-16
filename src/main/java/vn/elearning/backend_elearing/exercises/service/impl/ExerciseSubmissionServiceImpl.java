@@ -59,7 +59,7 @@ public class ExerciseSubmissionServiceImpl implements ExerciseSubmissionService 
     private final SubmissionGrader grader;
     private final SubmissionMapper submissionMapper;
 
-    // Nộp bài: trắc nghiệm chấm ngay, tự luận chờ AI chấm
+    // Nộp bài: trắc nghiệm, lập trình chấm ngay; tự luận chờ AI chấm
     @Override
     @Transactional(noRollbackFor = AppException.class)
     public ExerciseSubmissionResponse submitExercise(ExerciseSubmissionRequest request, Long userId) {
@@ -84,9 +84,10 @@ public class ExerciseSubmissionServiceImpl implements ExerciseSubmissionService 
         // 4. Kiểm tra câu trả lời theo bản chụp rồi chấm
         SubmissionSnapshot snapshot = submission.getSnapshot();
         Map<Long, UserAnswer> answers = answerValidator.validate(snapshot, request.answers());
+        // Chấm trước khi đóng lượt: máy chấm code lỗi (5017) thì lượt vẫn IN_PROGRESS để nộp lại
+        grader.grade(submission, snapshot, answers, "submission " + submission.getId(), now);
         submission.setStatus(SubmissionStatus.COMPLETED);
         submission.setSubmittedAt(now);
-        grader.grade(submission, snapshot, answers, "submission " + submission.getId(), now);
 
         // 5. Lưu rồi trả kết quả
         return submissionMapper.toSubmissionResponse(submissionRepository.save(submission));

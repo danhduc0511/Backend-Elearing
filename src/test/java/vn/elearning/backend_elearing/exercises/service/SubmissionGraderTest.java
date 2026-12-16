@@ -25,7 +25,7 @@ class SubmissionGraderTest {
     private static final Instant NOW = Instant.parse("2026-12-02T00:00:00Z");
 
     private final EssayGradingService essayGradingService = mock(EssayGradingService.class);
-    private final SubmissionGrader grader = new SubmissionGrader(essayGradingService);
+    private final SubmissionGrader grader = new SubmissionGrader(essayGradingService, null);
 
     @Test
     void choice_rightAndWrong_sumsScoreAndCountsCorrect() {

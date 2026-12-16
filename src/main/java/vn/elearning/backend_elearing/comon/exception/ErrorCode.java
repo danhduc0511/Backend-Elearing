@@ -56,6 +56,9 @@ public enum ErrorCode {
     EXERCISE_NOT_EDITABLE(5014, "Chỉ thêm câu vào đề đang ở bản nháp", HttpStatus.CONFLICT),
     QUESTION_IMPORT_FILE_INVALID(5015, "File import phải là .xlsx đúng mẫu, tối đa 5 MB và có 1–500 câu", HttpStatus.BAD_REQUEST),
     QUESTION_IMPORT_INVALID(5016, "File import có dòng không hợp lệ, không câu nào được lưu", HttpStatus.BAD_REQUEST),
+    CODE_RUNNER_UNAVAILABLE(5017, "Máy chấm code đang bận, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
+    CODE_RUN_RATE_LIMITED(5018, "Bạn chạy thử quá nhanh, vui lòng thử lại sau ít giây", HttpStatus.TOO_MANY_REQUESTS),
+    CODE_LANGUAGE_NOT_ALLOWED(5019, "Ngôn ngữ không được dùng cho câu hỏi này", HttpStatus.BAD_REQUEST),
 
     ARTICLE_NOT_FOUND(6000, "Không tìm thấy bài viết blog", HttpStatus.NOT_FOUND),
     ARTICLE_INVALID_STATUS_TRANSITION(6001, "Không thể chuyển bài viết sang trạng thái này", HttpStatus.CONFLICT),

@@ -17,13 +17,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.elearning.backend_elearing.coderunner.service.CodeRunService;
 import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.exercises.dto.request.ExerciseSubmissionRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.PreviewExerciseRequest;
+import vn.elearning.backend_elearing.exercises.dto.request.RunCodeRequest;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionStatisticsResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionSummaryResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.RunCodeResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseSubmissionResponse;
 import vn.elearning.backend_elearing.exercises.service.ExerciseSubmissionService;
 
@@ -33,6 +36,7 @@ import vn.elearning.backend_elearing.exercises.service.ExerciseSubmissionService
 @Tag(name = "Exercise Submission", description = "Học viên làm bài kiểm tra")
 public class ExerciseSubmissionController {
     private final ExerciseSubmissionService submissionService;
+    private final CodeRunService codeRunService;
 
     @PostMapping("/{exerciseId}/start")
     @Operation(summary = "Học viên bắt đầu hoặc làm tiếp lượt làm bài, trả về đề không kèm đáp án")
@@ -71,6 +75,36 @@ public class ExerciseSubmissionController {
         return ApiResponse.<ExerciseSubmissionResponse>builder()
                 .code(HttpStatus.OK.value())
                 .message("Chấm bài làm thử thành công")
+                .data(response)
+                .build();
+    }
+
+    @PostMapping("/{submissionId}/run")
+    @Operation(summary = "Học viên chạy thử code một câu lập trình với test mẫu hoặc input tự nhập; không chấm, không lưu")
+    @SecurityRequirement(name = "bearerAuth")
+    public ApiResponse<RunCodeResponse> runInSubmission(
+            @PathVariable("submissionId") @Positive Long submissionId,
+            @Valid @RequestBody RunCodeRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        RunCodeResponse response = codeRunService.runInSubmission(submissionId, request, JwtUser.userId(jwt));
+        return ApiResponse.<RunCodeResponse>builder()
+                .code(HttpStatus.OK.value())
+                .message("Chạy thử xong")
+                .data(response)
+                .build();
+    }
+
+    @PostMapping("/{exerciseId}/preview/run")
+    @Operation(summary = "Giảng viên chạy thử code một câu lập trình khi làm thử đề của mình")
+    @SecurityRequirement(name = "bearerAuth")
+    public ApiResponse<RunCodeResponse> runInPreview(
+            @PathVariable("exerciseId") @Positive Long exerciseId,
+            @Valid @RequestBody RunCodeRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        RunCodeResponse response = codeRunService.runInPreview(exerciseId, request, JwtUser.userId(jwt));
+        return ApiResponse.<RunCodeResponse>builder()
+                .code(HttpStatus.OK.value())
+                .message("Chạy thử xong")
                 .data(response)
                 .build();
     }

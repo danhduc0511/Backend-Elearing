@@ -101,7 +101,7 @@ class SkipTestServiceImplTest {
         SkipTestFinder finder = new SkipTestFinder(skipTestRepository, questionRepository, clock);
         service = new SkipTestServiceImpl(skipTestRepository, finder, questionRepository, lessonRepository,
                 progressRepository, enrollmentRepository, userRepository, new SubmissionMapper(),
-                new SubmissionAnswerValidator(), new SubmissionGrader(mock(EssayGradingService.class)), clock);
+                new SubmissionAnswerValidator(), new SubmissionGrader(mock(EssayGradingService.class), null), clock);
         service.random = new Random(1);
     }
 

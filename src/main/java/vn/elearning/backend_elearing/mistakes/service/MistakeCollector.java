@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>Trắc nghiệm sai khi {@code result.correct != true} (bỏ trống cũng là sai).</li>
  *   <li>Tự luận sai khi đạt dưới 60% điểm câu.</li>
- *   <li>Câu chưa chấm hoặc điểm câu bằng 0 thì bỏ qua lần làm đó.</li>
+ *   <li>Câu chưa chấm hoặc điểm câu bằng 0 thì bỏ qua lần làm đó. Câu lập trình luôn bỏ qua.</li>
  *   <li>Trạng thái theo lần làm gần nhất: sai → OPEN, đúng → FIXED.</li>
  * </ul>
  */
@@ -57,6 +57,10 @@ public final class MistakeCollector {
         Map<Long, State> states = new LinkedHashMap<>();
         for (Attempt attempt : ordered) {
             for (SnapshotQuestion question : attempt.questions()) {
+                // Câu lập trình không vào Sổ lỗi sai
+                if (question.questionType() == QuestionType.CODE) {
+                    continue;
+                }
                 Boolean correct = isCorrect(question);
                 if (question.questionId() == null || correct == null) {
                     continue;

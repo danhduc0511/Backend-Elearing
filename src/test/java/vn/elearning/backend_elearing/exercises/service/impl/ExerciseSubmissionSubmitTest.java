@@ -61,7 +61,7 @@ class ExerciseSubmissionSubmitTest {
     @Spy
     private SubmissionAnswerValidator answerValidator = new SubmissionAnswerValidator();
     @Spy
-    private SubmissionGrader grader = new SubmissionGrader(essayGradingService);
+    private SubmissionGrader grader = new SubmissionGrader(essayGradingService, null);
     @Spy
     private SubmissionMapper submissionMapper = new SubmissionMapper();
     @InjectMocks

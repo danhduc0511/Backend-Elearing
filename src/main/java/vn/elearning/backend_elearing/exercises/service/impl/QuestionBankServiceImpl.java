@@ -111,8 +111,9 @@ public class QuestionBankServiceImpl implements QuestionBankService {
             throw new AppException(ErrorCode.QUESTION_IN_USE);
         }
 
-        // 3. Xóa lựa chọn cũ và flush trước, để lựa chọn mới không trùng (question_id, order_index)
+        // 3. Xóa lựa chọn và test cũ, flush trước để bản mới không trùng (question_id, order_index)
         question.getOptions().clear();
+        question.getTestCases().clear();
         questionRepository.flush();
 
         // 4. Ghi đè nội dung và lựa chọn mới

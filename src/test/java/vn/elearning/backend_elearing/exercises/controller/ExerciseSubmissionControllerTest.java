@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import vn.elearning.backend_elearing.coderunner.service.CodeRunService;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
@@ -21,6 +22,8 @@ import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionRe
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionStatisticsResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionSummaryResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionResultResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.RunCaseResult;
+import vn.elearning.backend_elearing.exercises.dto.response.RunCodeResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseDetail;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseOption;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseQuestion;
@@ -29,6 +32,7 @@ import vn.elearning.backend_elearing.exercises.enums.Difficulty;
 import vn.elearning.backend_elearing.exercises.enums.ExerciseType;
 import vn.elearning.backend_elearing.exercises.enums.GradingStatus;
 import vn.elearning.backend_elearing.exercises.enums.QuestionType;
+import vn.elearning.backend_elearing.exercises.enums.RunStatus;
 import vn.elearning.backend_elearing.exercises.enums.SubmissionStatus;
 import vn.elearning.backend_elearing.exercises.service.ExerciseSubmissionService;
 
@@ -36,6 +40,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -44,12 +50,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class ExerciseSubmissionControllerTest {
     private ExerciseSubmissionService service;
+    private CodeRunService codeRunService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         service = mock(ExerciseSubmissionService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new ExerciseSubmissionController(service))
+        codeRunService = mock(CodeRunService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new ExerciseSubmissionController(service, codeRunService))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -60,6 +68,36 @@ class ExerciseSubmissionControllerTest {
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void runsCodeInSubmission() throws Exception {
+        when(codeRunService.runInSubmission(eq(50L), any(), eq(7L))).thenReturn(new RunCodeResponse(List.of(
+                new RunCaseResult(1, RunStatus.ACCEPTED, "2", "4", "4\n", "", 12L))));
+
+        mockMvc.perform(post("/api/v1/exercise-submission/50/run")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"questionId\":\"9\",\"language\":\"PYTHON\",\"sourceCode\":\"print(4)\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.results[0].status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.data.results[0].stdout").value("4\n"));
+    }
+
+    @Test
+    void runRejectsBlankCodeAndRateLimit() throws Exception {
+        mockMvc.perform(post("/api/v1/exercise-submission/50/run")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"questionId\":\"9\",\"language\":\"PYTHON\",\"sourceCode\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(codeRunService);
+
+        when(codeRunService.runInPreview(eq(3L), any(), eq(7L)))
+                .thenThrow(new AppException(ErrorCode.CODE_RUN_RATE_LIMITED));
+        mockMvc.perform(post("/api/v1/exercise-submission/3/preview/run")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"questionId\":\"9\",\"language\":\"PYTHON\",\"sourceCode\":\"print(4)\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value(5018));
     }
 
     @Test

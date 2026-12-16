@@ -28,6 +28,16 @@ public class ExerciseAccess {
         return requireRole(userId, UserRole.STUDENT);
     }
 
+    // Người dùng phải tồn tại (USER_NOT_FOUND) và là giảng viên hoặc học viên (FORBIDDEN)
+    public User requireTeacherOrStudent(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        if (user.getRole() != UserRole.TEACHER && user.getRole() != UserRole.STUDENT) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        return user;
+    }
+
     // Khóa thuộc giảng viên; không phải chủ thì coi như không tồn tại (COURSE_NOT_FOUND)
     public Course findOwnedCourse(Long courseId, Long teacherId) {
         return courseRepository.findById(courseId)

@@ -142,7 +142,9 @@ public class QuestionExcelReader {
         RowErrors rowErrors = new RowErrors(rowNumber, errors);
 
         QuestionType type = parseType(values[COL_TYPE]);
-        if (type == null) {
+        if (isCodeType(values[COL_TYPE])) {
+            rowErrors.add(COL_TYPE, "Không import câu lập trình từ Excel");
+        } else if (type == null) {
             rowErrors.add(COL_TYPE, "Loại phải là SINGLE, MULTIPLE hoặc ESSAY");
         }
 
@@ -183,6 +185,10 @@ public class QuestionExcelReader {
             return null;
         }
         return new ImportedQuestion(rowNumber, request, difficulty, tag);
+    }
+
+    private boolean isCodeType(String value) {
+        return value != null && value.equalsIgnoreCase(QuestionType.CODE.name());
     }
 
     private QuestionType parseType(String value) {

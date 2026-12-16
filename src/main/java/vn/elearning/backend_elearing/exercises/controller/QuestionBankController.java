@@ -25,13 +25,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import vn.elearning.backend_elearing.coderunner.service.CodeRunService;
 import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.exercises.dto.request.CreateBankQuestionRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.UpdateBankQuestionRequest;
+import vn.elearning.backend_elearing.exercises.dto.request.VerifyCodeRequest;
 import vn.elearning.backend_elearing.exercises.dto.response.BankQuestionResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.BankQuestionSummaryResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.RunCodeResponse;
 import vn.elearning.backend_elearing.exercises.excel.QuestionExcelFormat;
 import vn.elearning.backend_elearing.exercises.enums.Difficulty;
 import vn.elearning.backend_elearing.exercises.enums.QuestionType;
@@ -43,6 +46,7 @@ import vn.elearning.backend_elearing.exercises.service.QuestionBankService;
 @Tag(name = "Question bank", description = "Ngân hàng câu hỏi theo khóa học")
 public class QuestionBankController {
     private final QuestionBankService questionBankService;
+    private final CodeRunService codeRunService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -99,6 +103,14 @@ public class QuestionBankController {
     public ApiResponse<Void> deleteQuestion(@PathVariable("id") Long id, @AuthenticationPrincipal Jwt jwt) {
         questionBankService.deleteQuestion(id, JwtUser.userId(jwt));
         return ApiResponse.success("Xóa câu hỏi thành công", null);
+    }
+
+    @PostMapping("/code/verify")
+    @Operation(summary = "Chạy lời giải mẫu của câu lập trình đang soạn qua mọi test, không lưu")
+    @SecurityRequirement(name = "bearerAuth")
+    public ApiResponse<RunCodeResponse> verifyCode(
+            @Valid @RequestBody VerifyCodeRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Chạy lời giải mẫu xong", codeRunService.verify(request, JwtUser.userId(jwt)));
     }
 
     @GetMapping("/import/template")

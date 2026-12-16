@@ -1,5 +1,9 @@
 package vn.elearning.backend_elearing.exercises.service.impl;
 
+import java.util.Map;
+import vn.elearning.backend_elearing.exercises.enums.CodeLanguage;
+import vn.elearning.backend_elearing.exercises.dto.request.TestCaseRequest;
+import vn.elearning.backend_elearing.exercises.dto.request.CodeQuestionRequest;
 import vn.elearning.backend_elearing.exercises.service.ExerciseAccess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -150,6 +154,51 @@ class QuestionBankServiceImplTest {
         AppException exception = assertThrows(AppException.class, () -> service.getQuestion(100L, TEACHER_ID));
 
         assertEquals(ErrorCode.QUESTION_NOT_FOUND, exception.getErrorCode());
+    }
+
+    private static QuestionRequest codeQuestion(String expected) {
+        CodeQuestionRequest code = new CodeQuestionRequest(List.of(CodeLanguage.PYTHON, CodeLanguage.CPP),
+                Map.of(CodeLanguage.PYTHON, "n = int(input())\n", CodeLanguage.CPP, "  "),
+                CodeLanguage.PYTHON, "print(int(input()) * 2)", null, null,
+                List.of(new TestCaseRequest(null, expected, true), new TestCaseRequest("5", "10", false)));
+        return new QuestionRequest("Nhân đôi", QuestionType.CODE, BigDecimal.TEN, null, null, null, code);
+    }
+
+    @Test
+    void createsCodeQuestionWithConfigAndTestCases() {
+        when(courseRepository.findById(3L)).thenReturn(Optional.of(course));
+
+        BankQuestionResponse response = service.createQuestion(
+                new CreateBankQuestionRequest(3L, Difficulty.EASY, null, codeQuestion("0")), TEACHER_ID);
+
+        ArgumentCaptor<Question> saved = ArgumentCaptor.forClass(Question.class);
+        verify(questionRepository).save(saved.capture());
+        Question question = saved.getValue();
+        assertEquals(2000, question.getCodeConfig().timeLimitMs());
+        assertEquals(Map.of(CodeLanguage.PYTHON, "n = int(input())\n"), question.getCodeConfig().starterCode());
+        assertEquals(2, question.getTestCases().size());
+        assertEquals("", question.getTestCases().get(0).getInput());
+        assertEquals(question, question.getTestCases().get(1).getQuestion());
+        assertEquals(2, question.getTestCases().get(1).getOrderIndex());
+        assertEquals(null, response.options());
+        assertEquals("print(int(input()) * 2)", response.code().solutionCode());
+        assertEquals(2, response.code().testCases().size());
+    }
+
+    @Test
+    void updatesCodeQuestionAndReplacesTestCases() {
+        Question question = existingQuestion();
+        question.setQuestionType(QuestionType.CODE);
+        question.getOptions().clear();
+        when(questionRepository.findByIdAndCourse_Teacher_IdAndDeletedAtIsNull(100L, TEACHER_ID)).thenReturn(Optional.of(question));
+        when(questionRepository.existsInExerciseWithStatus(100L, ExerciseStatus.PUBLISHED)).thenReturn(false);
+        service.updateQuestion(100L, new UpdateBankQuestionRequest(Difficulty.HARD, null, codeQuestion("0")), TEACHER_ID);
+
+        BankQuestionResponse response = service.updateQuestion(100L,
+                new UpdateBankQuestionRequest(Difficulty.HARD, null, codeQuestion("1")), TEACHER_ID);
+
+        assertEquals(2, question.getTestCases().size());
+        assertEquals("1", response.code().testCases().get(0).expectedOutput());
     }
 
     @Test

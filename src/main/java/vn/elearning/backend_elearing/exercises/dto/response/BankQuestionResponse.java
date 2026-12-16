@@ -22,7 +22,8 @@ public record BankQuestionResponse(
         String tag,
         String explanation,
         String rubric,
-        List<QuestionOptionDetail> options, // null với câu tự luận
+        List<QuestionOptionDetail> options, // null với câu tự luận, CODE
+        CodeQuestionDetail code,            // chỉ câu CODE
         long exerciseCount,
         Instant createdAt,
         Instant updatedAt

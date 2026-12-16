@@ -1,0 +1,25 @@
+# Máy chạy code cho bài tập lập trình (Piston). Chạy riêng với DB:
+#   docker compose -f docker-compose.piston.yml up -d
+# Cài ngôn ngữ lần đầu: scripts/dev/piston-install.ps1
+name: elearning-piston
+
+services:
+  piston:
+    image: ghcr.io/engineer-man/piston
+    container_name: elearning-piston
+    restart: unless-stopped
+    privileged: true
+    ports:
+      - "2000:2000"
+    environment:
+      # Mặc định Piston chỉ cho chạy 3 giây và cắt output ở 1024 ký tự
+      PISTON_RUN_TIMEOUT: 10000
+      PISTON_COMPILE_TIMEOUT: 10000
+      PISTON_OUTPUT_MAX_SIZE: 65536
+    tmpfs:
+      - /tmp:exec
+    volumes:
+      - piston_packages:/piston/packages
+
+volumes:
+  piston_packages:

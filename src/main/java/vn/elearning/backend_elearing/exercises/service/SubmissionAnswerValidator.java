@@ -45,6 +45,26 @@ public class SubmissionAnswerValidator {
 
     private void checkAnswer(SubmissionSnapshot.SnapshotQuestion question, UserAnswer answer) {
         List<Long> selected = toLongIds(answer.selectedOptionIds());
+        boolean hasCode = answer.language() != null || answer.sourceCode() != null;
+
+        // Câu CODE chỉ nhận ngôn ngữ + code; có code thì ngôn ngữ phải thuộc câu
+        if (question.questionType() == QuestionType.CODE) {
+            if (!selected.isEmpty() || (answer.answerText() != null && !answer.answerText().isBlank())) {
+                throw invalid();
+            }
+            if (answer.sourceCode() != null && !answer.sourceCode().isBlank()) {
+                if (answer.language() == null) {
+                    throw invalid();
+                }
+                if (!question.code().languages().contains(answer.language())) {
+                    throw new AppException(ErrorCode.CODE_LANGUAGE_NOT_ALLOWED);
+                }
+            }
+            return;
+        }
+        if (hasCode) {
+            throw invalid();
+        }
 
         // Câu tự luận không nhận lựa chọn
         if (question.questionType() == QuestionType.ESSAY) {

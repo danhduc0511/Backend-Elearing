@@ -6,10 +6,14 @@ import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionRe
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionSummaryResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionOptionDetail;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionResultResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.SampleTestCase;
+import vn.elearning.backend_elearing.exercises.dto.response.StartCodeQuestion;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseDetail;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseOption;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseQuestion;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseSubmissionResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.TestResultDetail;
+import vn.elearning.backend_elearing.exercises.entity.CodeConfig;
 import vn.elearning.backend_elearing.exercises.entity.Exercise;
 import vn.elearning.backend_elearing.exercises.entity.ExerciseQuestion;
 import vn.elearning.backend_elearing.exercises.entity.ExerciseSubmission;
@@ -22,6 +26,9 @@ import vn.elearning.backend_elearing.exercises.enums.QuestionType;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 // Chuyển đổi đề ↔ bản chụp và lượt làm bài → response
 @Component
@@ -118,9 +125,9 @@ public class SubmissionMapper {
     // Chụp câu trong đề (thứ tự, điểm theo đề; nội dung theo câu), tự luận không có lựa chọn
     private SubmissionSnapshot.SnapshotQuestion toSnapshotQuestion(ExerciseQuestion exerciseQuestion) {
         Question question = exerciseQuestion.getQuestion();
-        List<SubmissionSnapshot.SnapshotOption> options = question.getQuestionType() == QuestionType.ESSAY
-                ? null
-                : question.getOptions().stream().map(this::toSnapshotOption).toList();
+        List<SubmissionSnapshot.SnapshotOption> options = hasOptions(question.getQuestionType())
+                ? question.getOptions().stream().map(this::toSnapshotOption).toList()
+                : null;
         return SubmissionSnapshot.SnapshotQuestion.builder()
                 .questionId(question.getId())
                 .orderIndex(exerciseQuestion.getOrderIndex())
@@ -130,14 +137,15 @@ public class SubmissionMapper {
                 .rubric(question.getRubric())
                 .explanation(question.getExplanation())
                 .options(options)
+                .code(toSnapshotCode(question))
                 .build();
     }
 
     // Chụp câu ngân hàng (không qua đề) cho lượt ôn tập; điểm lấy điểm mặc định của câu
     public SubmissionSnapshot.SnapshotQuestion toSnapshotQuestion(Question question, int orderIndex) {
-        List<SubmissionSnapshot.SnapshotOption> options = question.getQuestionType() == QuestionType.ESSAY
-                ? null
-                : question.getOptions().stream().map(this::toSnapshotOption).toList();
+        List<SubmissionSnapshot.SnapshotOption> options = hasOptions(question.getQuestionType())
+                ? question.getOptions().stream().map(this::toSnapshotOption).toList()
+                : null;
         return SubmissionSnapshot.SnapshotQuestion.builder()
                 .questionId(question.getId())
                 .orderIndex(orderIndex)
@@ -147,6 +155,33 @@ public class SubmissionMapper {
                 .rubric(question.getRubric())
                 .explanation(question.getExplanation())
                 .options(options)
+                .code(toSnapshotCode(question))
+                .build();
+    }
+
+    private static boolean hasOptions(QuestionType type) {
+        return type != QuestionType.ESSAY && type != QuestionType.CODE;
+    }
+
+    // Câu CODE: chép cấu hình chạy và mọi test, không chép lời giải mẫu
+    private SubmissionSnapshot.SnapshotCode toSnapshotCode(Question question) {
+        CodeConfig config = question.getCodeConfig();
+        if (question.getQuestionType() != QuestionType.CODE || config == null) {
+            return null;
+        }
+        return SubmissionSnapshot.SnapshotCode.builder()
+                .languages(config.languages())
+                .starterCode(config.starterCode())
+                .sqlSetup(config.sqlSetup())
+                .timeLimitMs(config.effectiveTimeLimitMs())
+                .testCases(question.getTestCases().stream()
+                        .map(test -> SubmissionSnapshot.SnapshotTestCase.builder()
+                                .orderIndex(test.getOrderIndex())
+                                .input(test.getInput())
+                                .expectedOutput(test.getExpectedOutput())
+                                .sample(Boolean.TRUE.equals(test.getIsSample()))
+                                .build())
+                        .toList())
                 .build();
     }
 
@@ -177,7 +212,40 @@ public class SubmissionMapper {
                 .score(question.score())
                 .orderIndex(question.orderIndex())
                 .options(options)
+                .code(toStartCode(question.code()))
                 .build();
+    }
+
+    // Phần code cho học viên: chỉ test mẫu, không có SQL khởi tạo
+    private StartCodeQuestion toStartCode(SubmissionSnapshot.SnapshotCode code) {
+        if (code == null) {
+            return null;
+        }
+        List<SampleTestCase> samples = code.testCases().stream()
+                .filter(SubmissionSnapshot.SnapshotTestCase::sample)
+                .map(test -> new SampleTestCase(test.orderIndex(), test.input(), test.expectedOutput()))
+                .toList();
+        return new StartCodeQuestion(code.languages(), code.starterCode(), code.timeLimitMs(), samples);
+    }
+
+    // Kết quả từng test theo thứ tự đề; test ẩn chỉ trả trạng thái
+    private List<TestResultDetail> toTestResults(SubmissionSnapshot.SnapshotCode code,
+                                                 List<SubmissionSnapshot.SnapshotTestResult> runs) {
+        if (runs == null || runs.isEmpty() || code == null) {
+            return List.of();
+        }
+        Map<Integer, SubmissionSnapshot.SnapshotTestCase> tests = code.testCases().stream()
+                .collect(Collectors.toMap(SubmissionSnapshot.SnapshotTestCase::orderIndex, Function.identity()));
+        return runs.stream()
+                .map(run -> {
+                    SubmissionSnapshot.SnapshotTestCase test = tests.get(run.orderIndex());
+                    boolean sample = test != null && test.sample();
+                    return sample
+                            ? new TestResultDetail(run.orderIndex(), true, run.status(), test.input(),
+                                    test.expectedOutput(), run.stdout(), run.stderr())
+                            : new TestResultDetail(run.orderIndex(), false, run.status(), null, null, null, null);
+                })
+                .toList();
     }
 
     // Kết quả một câu: tự luận kèm nhận xét AI, trắc nghiệm kèm đáp án và giải thích
@@ -204,6 +272,18 @@ public class SubmissionMapper {
                                     .improvements(result.improvements())
                                     .build()
                             : null)
+                    .build();
+        }
+
+        if (question.questionType() == QuestionType.CODE) {
+            return builder
+                    .isCorrect(result == null ? null : result.correct())
+                    .language(answer == null ? null : answer.language())
+                    .sourceCode(answer == null ? null : answer.sourceCode())
+                    .passedTests(result == null ? null : result.passedTests())
+                    .totalTests(result == null ? null : result.totalTests())
+                    .testResults(result == null ? null : toTestResults(question.code(), result.testResults()))
+                    .explanation(question.explanation())
                     .build();
         }
 

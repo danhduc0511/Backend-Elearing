@@ -3,6 +3,8 @@ package vn.elearning.backend_elearing.exercises.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import vn.elearning.backend_elearing.comon.entity.BaseEntity;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.exercises.enums.Difficulty;
@@ -73,4 +75,15 @@ public class Question extends BaseEntity {
     @BatchSize(size = 50)
     @Builder.Default
     private List<Option> options = new ArrayList<>();
+
+    // Chỉ câu CODE: ngôn ngữ, code khởi đầu, lời giải mẫu, SQL setup, giới hạn thời gian
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "code_config", columnDefinition = "jsonb")
+    private CodeConfig codeConfig;
+
+    @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("orderIndex ASC")
+    @BatchSize(size = 50)
+    @Builder.Default
+    private List<QuestionTestCase> testCases = new ArrayList<>();
 }

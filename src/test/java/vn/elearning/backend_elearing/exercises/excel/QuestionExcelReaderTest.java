@@ -104,6 +104,15 @@ class QuestionExcelReaderTest {
     }
 
     @Test
+    void rejectsCodeQuestionRows() throws IOException {
+        Object[] code = row("code", "Viết hàm", null, null, null, null, null, null, null, null);
+
+        AppException exception = assertThrows(AppException.class, () -> reader.read(xlsx(List.<Object[]>of(code))));
+
+        assertEquals("Không import câu lập trình từ Excel", errors(exception).get(0).message());
+    }
+
+    @Test
     void rejectsWrongHeader() throws IOException {
         Workbook workbook = new XSSFWorkbook();
         workbook.createSheet().createRow(0).createCell(0).setCellValue("Type");
