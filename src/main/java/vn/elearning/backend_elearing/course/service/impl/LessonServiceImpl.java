@@ -1,5 +1,7 @@
 package vn.elearning.backend_elearing.course.service.impl;
 
+import vn.elearning.backend_elearing.config.CacheNames;
+import org.springframework.cache.annotation.CacheEvict;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +28,7 @@ public class LessonServiceImpl implements LessonService {
     private final ChapterRepository chapterRepository;
     private final FileService fileService;
     @Override
+    @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL}, allEntries = true)
     public CreateLessonResponse createLesson(CreateLessonRequest request) {
         Chapter chapter = chapterRepository.findById(request.chapterId())
                 .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
@@ -56,6 +59,7 @@ public class LessonServiceImpl implements LessonService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL}, allEntries = true)
     public LessonDetailResponse updateLesson(UpdateLessonRequest request, Long userId) {
         //1. Lấy bài học cần cập nhật
         Lesson lesson = lessonRepository.findById(request.lessonId())
@@ -113,6 +117,7 @@ public class LessonServiceImpl implements LessonService {
     }
 
     @Override
+    @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL}, allEntries = true)
     public void deleteLesson(Long lessonId) {
         Lesson lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));

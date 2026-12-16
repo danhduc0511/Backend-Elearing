@@ -18,6 +18,15 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  # Redis cache (service redis trong docker-compose.yaml), client Lettuce
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:redis2005}
+      timeout: 2s
+      connect-timeout: 2s
+
   servlet:
     multipart:
       max-file-size: 100MB

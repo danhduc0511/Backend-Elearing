@@ -99,6 +99,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Redis: cache in-memory (client Lettuce + RedisTemplate) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
         <!-- Spring AI OpenAI: gọi Gemini qua endpoint tương thích OpenAI -->
         <dependency>
             <groupId>org.springframework.ai</groupId>

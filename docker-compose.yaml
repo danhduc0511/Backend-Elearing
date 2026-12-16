@@ -11,6 +11,25 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data/
 
+  # Redis chỉ làm cache: không lưu xuống đĩa, đầy RAM thì bỏ key ít dùng nhất
+  redis:
+    image: redis:7-alpine
+    container_name: elearning-redis
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD:-redis2005}
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --save ""
+      --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis2005}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
 volumes:
   postgres_data:
 

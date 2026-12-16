@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.course.service.impl;
 
+import vn.elearning.backend_elearing.config.CacheNames;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -92,6 +95,7 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL}, allEntries = true)
     public CourseDetailResponse updateCourse(Long courseId, UpdateCourseRequest request, Long userId) {
 
         Course course = courseRepository.findById(courseId)
@@ -146,6 +150,7 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL}, allEntries = true)
     public String softDeleteCourse(Long courseId, Long userId) {
 
         Course course = courseRepository.findById(courseId)
@@ -163,6 +168,7 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheNames.COURSE_LIST, key = "#page + ':' + #size + ':' + #sortBy + ':' + #direction?.toLowerCase()")
     public PageResponse<CourseDetailResponse> getAllCourse(
             int page, int size, String sortBy, String direction) {
         Pageable pageable = buildPageable(page, size, sortBy, direction);
@@ -182,6 +188,7 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheNames.COURSE_DETAIL, key = "#slug")
     public CourseDetailResponse getCourseBySlug(String slug) {
         Course course = courseRepository
                 .findBySlugAndCourseStaus(slug, CourseStaus.PUBLISHED)

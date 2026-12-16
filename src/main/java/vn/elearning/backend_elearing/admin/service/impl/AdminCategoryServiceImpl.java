@@ -1,5 +1,7 @@
 package vn.elearning.backend_elearing.admin.service.impl;
 
+import vn.elearning.backend_elearing.config.CacheNames;
+import org.springframework.cache.annotation.CacheEvict;
 import vn.elearning.backend_elearing.audit.enums.AuditAction;
 import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
 import vn.elearning.backend_elearing.audit.service.AuditLogService;
@@ -51,6 +53,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = CacheNames.CATEGORIES, allEntries = true)
     public AdminCategoryResponse create(CreateCategoryRequest request) {
         Category category = Category.builder()
                 .title(request.title().strip())
@@ -66,6 +69,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL, CacheNames.CATEGORIES}, allEntries = true)
     public AdminCategoryResponse update(Long categoryId, UpdateCategoryRequest request) {
         Category category = findCategory(categoryId);
 
@@ -83,6 +87,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL, CacheNames.CATEGORIES}, allEntries = true)
     public void delete(Long categoryId) {
         Category category = findCategory(categoryId);
 

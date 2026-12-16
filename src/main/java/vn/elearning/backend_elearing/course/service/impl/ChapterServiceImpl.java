@@ -1,5 +1,7 @@
 package vn.elearning.backend_elearing.course.service.impl;
 
+import vn.elearning.backend_elearing.config.CacheNames;
+import org.springframework.cache.annotation.CacheEvict;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -42,6 +44,7 @@ public class ChapterServiceImpl implements ChapterService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL}, allEntries = true)
     public ChapterResponse createChapter(CreateChapterRequest request) {
         // Kiểm tra khóa học có tồn tại trong hệ thống không
         Course course = courseRepository.findById(request.courseId())
@@ -68,6 +71,7 @@ public class ChapterServiceImpl implements ChapterService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL}, allEntries = true)
     public UpdateChapterResponse updateChapter(UpdateChapterRequest request) {
         User teacher = currentActiveTeacher();
 
@@ -96,6 +100,7 @@ public class ChapterServiceImpl implements ChapterService {
     }
 
     @Override
+    @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL}, allEntries = true)
     public void deleteChapter(Long chapterId) {
         Chapter chapter = chapterRepository.findById(chapterId)
                 .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
