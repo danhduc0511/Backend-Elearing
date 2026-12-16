@@ -26,11 +26,14 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import vn.elearning.backend_elearing.auth.enums.TokenType;
+import vn.elearning.backend_elearing.comon.logging.AuthenticatedUserMdcFilter;
+import vn.elearning.backend_elearing.comon.logging.RequestLoggingFilter;
 
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
@@ -86,6 +89,8 @@ public class SecurityConfig {
                         .accessDeniedHandler(customAccessDeniedHandler)
                         .jwt(jwt -> jwt.decoder(jwtDecoder())
                                 .jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                // Gắn userId của token vào log request (RequestLoggingFilter)
+                .addFilterAfter(new AuthenticatedUserMdcFilter(), BearerTokenAuthenticationFilter.class)
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         return http.build();
@@ -111,6 +116,8 @@ public class SecurityConfig {
                 "Origin"
         ));
         // Cho phép yêu cầu kèm credentials như cookie phiên đăng nhập.
+        // Cho FE đọc được mã request để hiện kèm thông báo lỗi.
+        configuration.setExposedHeaders(List.of(RequestLoggingFilter.REQUEST_ID_HEADER));
         configuration.setAllowCredentials(true);
         // Cache kết quả preflight tối đa 1 giờ (đơn vị: giây).
         configuration.setMaxAge(3600L);

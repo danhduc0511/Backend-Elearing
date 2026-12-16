@@ -37,3 +37,6 @@ build/
 .env
 docs/agent.md
 /docs/agentcommon.md
+
+### Log khi chạy app (logback-spring.xml)
+logs/

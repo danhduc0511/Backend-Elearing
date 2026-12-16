@@ -25,6 +25,7 @@ import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
+import vn.elearning.backend_elearing.comon.util.ClientIp;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
@@ -102,7 +103,7 @@ public class AuditLogServiceImpl implements AuditLogService {
                 .targetType(targetType)
                 .targetId(targetId)
                 .detail(cut(detail, 500))
-                .ipAddress(request == null ? null : cut(clientIp(request), 45))
+                .ipAddress(request == null ? null : cut(ClientIp.of(request), 45))
                 .userAgent(request == null ? null : cut(request.getHeader("User-Agent"), 255))
                 .build());
     }
@@ -123,15 +124,6 @@ public class AuditLogServiceImpl implements AuditLogService {
     private static HttpServletRequest currentRequest() {
         RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
         return attributes instanceof ServletRequestAttributes servlet ? servlet.getRequest() : null;
-    }
-
-    // Sau proxy thì IP thật là địa chỉ đầu tiên trong X-Forwarded-For
-    static String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].strip();
-        }
-        return request.getRemoteAddr();
     }
 
     private static String cut(String value, int max) {
