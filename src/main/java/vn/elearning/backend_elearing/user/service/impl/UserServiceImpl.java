@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.user.service.impl;
 
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -8,7 +11,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.elearning.backend_elearing.auth.repository.TokenRepository;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
+import vn.elearning.backend_elearing.security.UserAccessChecker;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.service.FileService;
@@ -31,6 +36,9 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final FileService fileService;
+    private final TokenRepository tokenRepository;
+    private final UserAccessChecker userAccessChecker;
+    private final AuditLogService auditLogService;
 
     @Transactional
     @Override
@@ -47,6 +55,7 @@ public class UserServiceImpl implements UserService {
                 .phoneNumber(request.phoneNumber())
                 .build();
         userRepository.save(user);
+        auditLogService.record(user, AuditAction.REGISTER, AuditTargetType.USER, user.getId(), null);
         return toUserResponse(user);
     }
 
@@ -135,6 +144,10 @@ public class UserServiceImpl implements UserService {
         }
         user.setStatus(UserStatus.INACTIVE);
         userRepository.save(user);
+        // Xóa mềm cũng như khóa: thu hồi refresh token, token đang dùng hết hiệu lực ngay
+        tokenRepository.deleteByUser(user);
+        userAccessChecker.evict(id);
+        auditLogService.record(AuditAction.USER_DELETED, AuditTargetType.USER, id, user.getEmail());
         return toUserResponse(user);
     }
 

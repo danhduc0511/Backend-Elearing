@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * bằng access token thật (HS512) đi qua SecurityConfig.
  */
 @WebMvcTest(controllers = UserController.class)
-@Import({SecurityConfig.class, CustomAccessDeniedHandler.class, CustomAuthenticationEntryPoint.class})
+@Import({SecurityConfig.class, CustomAccessDeniedHandler.class, CustomAuthenticationEntryPoint.class, AllowAllUserAccessChecker.class})
 @TestPropertySource(properties = "jwt.secret=" + UserApiSecurityTest.SECRET)
 class UserApiSecurityTest {
 

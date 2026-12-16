@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Kiểm tra luật chặn /api/v1/admin/** trong SecurityConfig bằng access token thật (HS512).
  */
 @WebMvcTest(controllers = AdminAccessSecurityTest.PingController.class)
-@Import({SecurityConfig.class, CustomAccessDeniedHandler.class, CustomAuthenticationEntryPoint.class,
+@Import({SecurityConfig.class, CustomAccessDeniedHandler.class, CustomAuthenticationEntryPoint.class, AllowAllUserAccessChecker.class,
         AdminAccessSecurityTest.PingController.class})
 @TestPropertySource(properties = "jwt.secret=" + AdminAccessSecurityTest.SECRET)
 class AdminAccessSecurityTest {

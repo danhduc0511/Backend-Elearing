@@ -49,6 +49,8 @@ public class SecurityConfig {
 
     private final CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
 
+    private final UserAccessChecker userAccessChecker;
+
     @Bean
     public PasswordEncoder passwordEncoder(){
         return new BCryptPasswordEncoder();
@@ -143,7 +145,9 @@ public class SecurityConfig {
                 jwt -> TokenType.ACCESS_TOKEN.name().equals(jwt.getClaimAsString("tokenType"))
                         ? OAuth2TokenValidatorResult.success()
                         : OAuth2TokenValidatorResult.failure(new OAuth2Error(
-                                "invalid_token", "An access token is required", null))
+                                "invalid_token", "An access token is required", null)),
+                // Tài khoản bị khóa / xóa / đổi vai trò thì token cũ hết dùng được ngay
+                new ActiveUserJwtValidator(userAccessChecker)
         ));
         return decoder;
     }

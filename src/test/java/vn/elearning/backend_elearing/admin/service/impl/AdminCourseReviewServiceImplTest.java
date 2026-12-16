@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.admin.service.impl;
 
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,6 +51,7 @@ class AdminCourseReviewServiceImplTest {
     private LessonRepository lessonRepository;
     private UserRepository userRepository;
     private AdminCourseReviewServiceImpl service;
+    private AuditLogService auditLogService;
     private User admin;
     private User teacher;
     private Category category;
@@ -58,7 +62,9 @@ class AdminCourseReviewServiceImplTest {
         reviewRepository = mock(CourseReviewRepository.class);
         lessonRepository = mock(LessonRepository.class);
         userRepository = mock(UserRepository.class);
-        service = new AdminCourseReviewServiceImpl(courseRepository, reviewRepository, lessonRepository, userRepository);
+        auditLogService = mock(AuditLogService.class);
+        service = new AdminCourseReviewServiceImpl(courseRepository, reviewRepository, lessonRepository, userRepository,
+                auditLogService);
 
         admin = new User();
         admin.setId(ADMIN_ID);
@@ -175,6 +181,8 @@ class AdminCourseReviewServiceImplTest {
         assertThat(saved.getReason()).isEqualTo("Thiếu mô tả");
         assertThat(response.reason()).isEqualTo("Thiếu mô tả");
         assertThat(response.courseStatus()).isEqualTo(CourseStaus.DRAFT);
+        verify(auditLogService).record(eq(admin), eq(AuditAction.COURSE_REJECTED), eq(AuditTargetType.COURSE),
+                eq(COURSE_ID), org.mockito.ArgumentMatchers.endsWith("| Lý do: Thiếu mô tả"));
     }
 
     @ParameterizedTest

@@ -1,11 +1,16 @@
 package vn.elearning.backend_elearing.user.service.impl;
 
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import vn.elearning.backend_elearing.auth.repository.TokenRepository;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.service.FileService;
+import vn.elearning.backend_elearing.security.UserAccessChecker;
 import vn.elearning.backend_elearing.user.dto.request.UpdateUserRequest;
 import vn.elearning.backend_elearing.user.dto.response.UserResponse;
 import vn.elearning.backend_elearing.user.entity.User;
@@ -28,6 +33,9 @@ class UserServiceImplTest {
 
     private UserRepository userRepository;
     private FileService fileService;
+    private TokenRepository tokenRepository;
+    private UserAccessChecker userAccessChecker;
+    private AuditLogService auditLogService;
     private UserServiceImpl userService;
     private User user;
 
@@ -35,7 +43,11 @@ class UserServiceImplTest {
     void setUp() {
         userRepository = mock(UserRepository.class);
         fileService = mock(FileService.class);
-        userService = new UserServiceImpl(mock(PasswordEncoder.class), userRepository, fileService);
+        tokenRepository = mock(TokenRepository.class);
+        userAccessChecker = mock(UserAccessChecker.class);
+        auditLogService = mock(AuditLogService.class);
+        userService = new UserServiceImpl(mock(PasswordEncoder.class), userRepository, fileService,
+                tokenRepository, userAccessChecker, auditLogService);
         user = User.builder().id(7L).email("me@example.com").fullName("Me").build();
         when(userRepository.findById(7L)).thenReturn(Optional.of(user));
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -122,5 +134,17 @@ class UserServiceImplTest {
         userService.updateUser(7L, request(null, AVATAR));
 
         verifyNoInteractions(fileService);
+    }
+
+    @Test
+    void deleteUserRevokesTokensAndEvictsAccessCache() {
+        when(userRepository.findUserById(7L)).thenReturn(Optional.of(user));
+
+        UserResponse response = userService.deleteUser(7L);
+
+        assertEquals("INACTIVE", response.userStatus());
+        verify(tokenRepository).deleteByUser(user);
+        verify(userAccessChecker).evict(7L);
+        verify(auditLogService).record(AuditAction.USER_DELETED, AuditTargetType.USER, 7L, "me@example.com");
     }
 }

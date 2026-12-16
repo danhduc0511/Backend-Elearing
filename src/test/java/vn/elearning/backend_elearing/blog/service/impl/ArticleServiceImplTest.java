@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.blog.service.impl;
 
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,6 +49,8 @@ class ArticleServiceImplTest {
     private HashtagRepository hashtagRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private AuditLogService auditLogService;
     @InjectMocks
     private ArticleServiceImpl service;
 
@@ -187,6 +192,10 @@ class ArticleServiceImplTest {
         service.deleteArticle(100L, 1L);
 
         verify(articleRepository).delete(article);
+        verify(auditLogService).record(org.mockito.ArgumentMatchers.argThat(u -> u.getId() == 1L),
+                org.mockito.ArgumentMatchers.eq(AuditAction.ARTICLE_DELETED_BY_ADMIN),
+                org.mockito.ArgumentMatchers.eq(AuditTargetType.ARTICLE), org.mockito.ArgumentMatchers.eq(100L),
+                org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test

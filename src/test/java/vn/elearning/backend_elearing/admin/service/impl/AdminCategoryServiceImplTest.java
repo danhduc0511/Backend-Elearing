@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.admin.service.impl;
 
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,12 +36,15 @@ class AdminCategoryServiceImplTest {
     private ArticleRepository articleRepository;
     private AdminCategoryServiceImpl service;
 
+    private AuditLogService auditLogService;
+
     @BeforeEach
     void setUp() {
         categoryRepository = mock(CategoryRepository.class);
         courseRepository = mock(CourseRepository.class);
         articleRepository = mock(ArticleRepository.class);
-        service = new AdminCategoryServiceImpl(categoryRepository, courseRepository, articleRepository);
+        auditLogService = mock(AuditLogService.class);
+        service = new AdminCategoryServiceImpl(categoryRepository, courseRepository, articleRepository, auditLogService);
         when(categoryRepository.saveAndFlush(any(Category.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -174,6 +180,7 @@ class AdminCategoryServiceImplTest {
         InOrder order = inOrder(categoryRepository);
         order.verify(categoryRepository).deleteProfileLinks(1L);
         order.verify(categoryRepository).delete(category);
+        verify(auditLogService).record(AuditAction.CATEGORY_DELETED, AuditTargetType.CATEGORY, 1L, category.getTitle());
     }
 
     @ParameterizedTest

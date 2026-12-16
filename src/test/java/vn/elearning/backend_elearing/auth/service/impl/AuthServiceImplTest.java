@@ -1,11 +1,18 @@
 package vn.elearning.backend_elearing.auth.service.impl;
 
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import vn.elearning.backend_elearing.auth.dto.LoginRequest;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import vn.elearning.backend_elearing.auth.dto.ChangePasswordRequest;
@@ -45,6 +52,8 @@ class AuthServiceImplTest {
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
     private AuthServiceImpl service;
+    private AuthenticationManager authenticationManager;
+    private AuditLogService auditLogService;
     private User user;
 
     @BeforeEach
@@ -53,8 +62,10 @@ class AuthServiceImplTest {
         tokenRepository = mock(TokenRepository.class);
         passwordEncoder = new BCryptPasswordEncoder();
         jwtService = mock(JwtService.class);
+        authenticationManager = mock(AuthenticationManager.class);
+        auditLogService = mock(AuditLogService.class);
         service = new AuthServiceImpl(userRepository, tokenRepository,
-                mock(AuthenticationManager.class), jwtService, passwordEncoder);
+                authenticationManager, jwtService, passwordEncoder, auditLogService);
         user = User.builder().id(42L).role(UserRole.STUDENT)
                 .password(passwordEncoder.encode(OLD_PASSWORD)).build();
     }
@@ -228,5 +239,38 @@ class AuthServiceImplTest {
         assertEquals(oldHash, user.getPassword());
         verify(userRepository, never()).save(any(User.class));
         verifyNoInteractions(tokenRepository);
+    }
+
+    @Test
+    void loginSuccessIsAudited() {
+        when(authenticationManager.authenticate(any()))
+                .thenReturn(new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
+        when(jwtService.generateAccessToken(42L, "STUDENT")).thenReturn("access");
+        when(jwtService.generateRefreshToken(42L)).thenReturn("refresh");
+
+        service.login(new LoginRequest("s@x.vn", OLD_PASSWORD));
+
+        verify(auditLogService).record(user, AuditAction.LOGIN_SUCCESS, AuditTargetType.USER, 42L, null);
+    }
+
+    @Test
+    void wrongPasswordIsAuditedAndStillFails() {
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("bad"));
+
+        assertThrows(BadCredentialsException.class,
+                () -> service.login(new LoginRequest("s@x.vn", "wrong-pass")));
+
+        verify(auditLogService).recordLoginFailed("s@x.vn", "Sai email hoặc mật khẩu");
+        verify(tokenRepository, never()).save(any());
+    }
+
+    @Test
+    void lockedAccountLoginIsAuditedWithReason() {
+        when(authenticationManager.authenticate(any())).thenThrow(new DisabledException("disabled"));
+
+        assertThrows(DisabledException.class,
+                () -> service.login(new LoginRequest("s@x.vn", OLD_PASSWORD)));
+
+        verify(auditLogService).recordLoginFailed("s@x.vn", "Tài khoản không còn hoạt động");
     }
 }

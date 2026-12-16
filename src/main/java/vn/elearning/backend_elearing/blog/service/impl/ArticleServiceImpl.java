@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.blog.service.impl;
 
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -54,6 +57,7 @@ public class ArticleServiceImpl implements ArticleService {
     private final CategoryRepository categoryRepository;
     private final HashtagRepository hashtagRepository;
     private final UserRepository userRepository;
+    private final AuditLogService auditLogService;
 
     @Override
     @Transactional
@@ -108,9 +112,16 @@ public class ArticleServiceImpl implements ArticleService {
     @Transactional
     public void deleteArticle(Long articleId, Long userId) {
         // 1. Lấy bài mà người gọi được quyền xoá
-        Article article = getManagedArticle(articleId, getWriter(userId));
+        User writer = getWriter(userId);
+        Article article = getManagedArticle(articleId, writer);
+        // Admin xoá bài của người khác thì ghi nhật ký (lấy thông tin trước khi xoá)
+        boolean byAdmin = writer.getRole() == UserRole.ADMIN && !article.getAuthor().getId().equals(writer.getId());
+        String detail = byAdmin ? article.getTitle() + " (tác giả: " + article.getAuthor().getEmail() + ")" : null;
         // 2. Xoá cứng, bảng article_hashtags tự xoá theo ON DELETE CASCADE
         articleRepository.delete(article);
+        if (byAdmin) {
+            auditLogService.record(writer, AuditAction.ARTICLE_DELETED_BY_ADMIN, AuditTargetType.ARTICLE, articleId, detail);
+        }
     }
 
     @Override

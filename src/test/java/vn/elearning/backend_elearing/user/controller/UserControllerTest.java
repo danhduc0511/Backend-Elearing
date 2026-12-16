@@ -1,5 +1,6 @@
 package vn.elearning.backend_elearing.user.controller;
 
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -19,6 +20,8 @@ import vn.elearning.backend_elearing.comon.exception.GlobalExceptionHandler;
 import vn.elearning.backend_elearing.comon.service.FileService;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
+import vn.elearning.backend_elearing.auth.repository.TokenRepository;
+import vn.elearning.backend_elearing.security.UserAccessChecker;
 import vn.elearning.backend_elearing.user.service.impl.UserServiceImpl;
 
 import java.util.List;
@@ -49,7 +52,8 @@ class UserControllerTest {
     private MockMvc updateMockMvc(UserRepository repository) {
         Jwt jwt = Jwt.withTokenValue("test-token").header("alg", "HS512").subject("7").build();
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
-        UserServiceImpl service = new UserServiceImpl(mock(PasswordEncoder.class), repository, mock(FileService.class));
+        UserServiceImpl service = new UserServiceImpl(mock(PasswordEncoder.class), repository, mock(FileService.class),
+                mock(TokenRepository.class), mock(UserAccessChecker.class), mock(AuditLogService.class));
         return MockMvcBuilders.standaloneSetup(new UserController(service))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -93,7 +97,8 @@ class UserControllerTest {
     void getAllUsersReturnsPageResponseWithOneBasedPage(
             int requestedPage, int pageIndex, int size, int contentSize) throws Exception {
         UserRepository repository = mock(UserRepository.class);
-        UserServiceImpl service = new UserServiceImpl(mock(PasswordEncoder.class), repository, mock(FileService.class));
+        UserServiceImpl service = new UserServiceImpl(mock(PasswordEncoder.class), repository, mock(FileService.class),
+                mock(TokenRepository.class), mock(UserAccessChecker.class), mock(AuditLogService.class));
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new UserController(service)).build();
         PageRequest pageable = PageRequest.of(pageIndex, size, Sort.by("id").ascending());
         List<User> users = IntStream.range(0, contentSize)

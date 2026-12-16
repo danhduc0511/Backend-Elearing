@@ -1,5 +1,6 @@
 package vn.elearning.backend_elearing.auth.controller;
 
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import com.jayway.jsonpath.JsonPath;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -40,6 +41,7 @@ import vn.elearning.backend_elearing.auth.service.impl.JwtServiceImpl;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.exception.GlobalExceptionHandler;
 import vn.elearning.backend_elearing.security.CustomAccessDeniedHandler;
+import vn.elearning.backend_elearing.security.AllowAllUserAccessChecker;
 import vn.elearning.backend_elearing.security.CustomAuthenticationEntryPoint;
 import vn.elearning.backend_elearing.security.SecurityConfig;
 import vn.elearning.backend_elearing.user.entity.User;
@@ -100,7 +102,7 @@ class AuthControllerTest {
                 "jwt.refresh-token-expiration", "14",
                 "jwt.refresh-token-cookie-secure", "false")));
         context.register(SecurityConfig.class, CustomAccessDeniedHandler.class,
-                CustomAuthenticationEntryPoint.class, UserDetailServiceImpl.class,
+                CustomAuthenticationEntryPoint.class, AllowAllUserAccessChecker.class, UserDetailServiceImpl.class,
                 AuthServiceImpl.class, JwtServiceImpl.class, AuthController.class,
                 GlobalExceptionHandler.class, MvcConfiguration.class, ProtectedController.class);
         context.refresh();
@@ -525,6 +527,11 @@ class AuthControllerTest {
         @Bean
         TokenRepository tokenRepository() {
             return mock(TokenRepository.class);
+        }
+
+        @Bean
+        AuditLogService auditLogService() {
+            return mock(AuditLogService.class);
         }
     }
 }

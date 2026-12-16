@@ -1,10 +1,15 @@
 package vn.elearning.backend_elearing.auth.service.impl;
 
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +37,7 @@ public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
+    private final AuditLogService auditLogService;
     @Value("${jwt.refresh-token-expiration}")
     private long refreshTokenExpiration ;
 
@@ -41,7 +47,15 @@ public class AuthServiceImpl implements AuthService {
         // 1. Xác thực email/mật khẩu (sai thông tin hoặc tài khoản không ACTIVE → AUTHENTICATION_FAILED)
         UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(loginRequest.email(),
                 loginRequest.password());
-        Authentication authentication = authenticationManager.authenticate(authenticationToken);
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(authenticationToken);
+        } catch (AuthenticationException e) {
+            // Ghi lần đăng nhập sai (transaction riêng) rồi ném lại lỗi như cũ
+            auditLogService.recordLoginFailed(loginRequest.email(), e instanceof AccountStatusException
+                    ? "Tài khoản không còn hoạt động" : "Sai email hoặc mật khẩu");
+            throw e;
+        }
         User user = (User) authentication.getPrincipal();
         String role = user.getRole().name();
 
@@ -57,6 +71,7 @@ public class AuthServiceImpl implements AuthService {
                 .revoked(false)
                 .build();
         tokenRepository.save(token);
+        auditLogService.record(user, AuditAction.LOGIN_SUCCESS, AuditTargetType.USER, user.getId(), null);
 
         // 4. Trả về token và role để Frontend điều hướng (refresh token được controller đặt vào cookie)
         return LoginResponse.builder()
@@ -113,6 +128,8 @@ public class AuthServiceImpl implements AuthService {
         // 2. Thu hồi token
         token.setRevoked(true);
         tokenRepository.save(token);
+        User user = token.getUser();
+        auditLogService.record(user, AuditAction.LOGOUT, AuditTargetType.USER, user.getId(), null);
     }
 
     @Override
@@ -135,5 +152,6 @@ public class AuthServiceImpl implements AuthService {
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
         tokenRepository.deleteByUser(user);
+        auditLogService.record(user, AuditAction.PASSWORD_CHANGED, AuditTargetType.USER, userId, null);
     }
 }

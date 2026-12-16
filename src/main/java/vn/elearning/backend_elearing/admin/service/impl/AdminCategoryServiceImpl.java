@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.admin.service.impl;
 
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +29,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
     private final CategoryRepository categoryRepository;
     private final CourseRepository courseRepository;
     private final ArticleRepository articleRepository;
+    private final AuditLogService auditLogService;
 
     @Override
     @Transactional(readOnly = true)
@@ -56,6 +60,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
                 .build();
         // flush để có createdAt/updatedAt trong kết quả trả về
         Category saved = categoryRepository.saveAndFlush(category);
+        auditLogService.record(AuditAction.CATEGORY_CREATED, AuditTargetType.CATEGORY, saved.getId(), saved.getTitle());
         return toResponse(saved, 0L, 0L);
     }
 
@@ -69,6 +74,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
         category.setFeatured(request.featured());
         // flush để @LastModifiedDate cập nhật updatedAt trước khi trả về
         Category saved = categoryRepository.saveAndFlush(category);
+        auditLogService.record(AuditAction.CATEGORY_UPDATED, AuditTargetType.CATEGORY, categoryId, saved.getTitle());
 
         return toResponse(saved,
                 courseRepository.countByCategory_Id(categoryId),
@@ -88,6 +94,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
 
         categoryRepository.deleteProfileLinks(categoryId);
         categoryRepository.delete(category);
+        auditLogService.record(AuditAction.CATEGORY_DELETED, AuditTargetType.CATEGORY, categoryId, category.getTitle());
     }
 
     // Mô tả rỗng hoặc toàn khoảng trắng lưu thành null

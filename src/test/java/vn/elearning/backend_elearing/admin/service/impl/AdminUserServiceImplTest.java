@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.admin.service.impl;
 
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,6 +19,7 @@ import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.repository.CourseRepository;
 import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
+import vn.elearning.backend_elearing.security.UserAccessChecker;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.enums.UserRole;
 import vn.elearning.backend_elearing.user.enums.UserStatus;
@@ -42,6 +46,8 @@ class AdminUserServiceImplTest {
     private TokenRepository tokenRepository;
     private EnrollmentRepository enrollmentRepository;
     private CourseRepository courseRepository;
+    private UserAccessChecker userAccessChecker;
+    private AuditLogService auditLogService;
     private AdminUserServiceImpl service;
 
     @BeforeEach
@@ -50,7 +56,10 @@ class AdminUserServiceImplTest {
         tokenRepository = mock(TokenRepository.class);
         enrollmentRepository = mock(EnrollmentRepository.class);
         courseRepository = mock(CourseRepository.class);
-        service = new AdminUserServiceImpl(userRepository, tokenRepository, enrollmentRepository, courseRepository);
+        userAccessChecker = mock(UserAccessChecker.class);
+        auditLogService = mock(AuditLogService.class);
+        service = new AdminUserServiceImpl(userRepository, tokenRepository, enrollmentRepository, courseRepository,
+                userAccessChecker, auditLogService);
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -145,6 +154,8 @@ class AdminUserServiceImplTest {
         assertEquals(UserStatus.INACTIVE, response.status());
         verify(userRepository).save(student);
         verify(tokenRepository).deleteByUser(student);
+        verify(userAccessChecker).evict(10L);
+        verify(auditLogService).record(AuditAction.USER_LOCKED, AuditTargetType.USER, 10L, "u10@x.vn");
     }
 
     @Test
@@ -168,6 +179,8 @@ class AdminUserServiceImplTest {
 
         verify(userRepository, never()).save(any());
         verifyNoInteractions(tokenRepository);
+        verifyNoInteractions(userAccessChecker);
+        verifyNoInteractions(auditLogService);
     }
 
     // ---------- updateRole ----------
@@ -191,6 +204,9 @@ class AdminUserServiceImplTest {
         assertEquals(UserRole.TEACHER, response.role());
         assertEquals(0L, response.coursesCount());
         verify(userRepository).save(user);
+        verify(userAccessChecker).evict(10L);
+        verify(auditLogService).record(AuditAction.USER_ROLE_CHANGED, AuditTargetType.USER, 10L,
+                "u10@x.vn: STUDENT -> TEACHER");
     }
 
     @Test

@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.admin.service.impl;
 
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -15,6 +18,7 @@ import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.repository.CourseRepository;
 import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
+import vn.elearning.backend_elearing.security.UserAccessChecker;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.enums.UserRole;
 import vn.elearning.backend_elearing.user.enums.UserStatus;
@@ -39,6 +43,8 @@ public class AdminUserServiceImpl implements AdminUserService {
     private final TokenRepository tokenRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final CourseRepository courseRepository;
+    private final UserAccessChecker userAccessChecker;
+    private final AuditLogService auditLogService;
 
     @Override
     @Transactional(readOnly = true)
@@ -85,6 +91,10 @@ public class AdminUserServiceImpl implements AdminUserService {
             if (status == UserStatus.INACTIVE) {
                 tokenRepository.deleteByUser(user);
             }
+            // Access token đang dùng hết hiệu lực ở request kế tiếp (sau khi commit)
+            userAccessChecker.evict(userId);
+            auditLogService.record(status == UserStatus.INACTIVE ? AuditAction.USER_LOCKED : AuditAction.USER_UNLOCKED,
+                    AuditTargetType.USER, userId, user.getEmail());
         }
         return toResponse(user, countCourses(user));
     }
@@ -99,8 +109,13 @@ public class AdminUserServiceImpl implements AdminUserService {
             if (user.getRole() == UserRole.TEACHER && countCourses(user) > 0) {
                 throw new AppException(ErrorCode.ADMIN_TEACHER_HAS_COURSES);
             }
+            String change = user.getRole() + " -> " + role;
             user.setRole(role);
             userRepository.save(user);
+            // Token mang vai trò cũ bị từ chối; FE tự refresh để nhận vai trò mới
+            userAccessChecker.evict(userId);
+            auditLogService.record(AuditAction.USER_ROLE_CHANGED, AuditTargetType.USER, userId,
+                    user.getEmail() + ": " + change);
         }
         return toResponse(user, countCourses(user));
     }

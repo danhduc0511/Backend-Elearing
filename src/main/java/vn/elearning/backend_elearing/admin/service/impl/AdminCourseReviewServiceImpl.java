@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.admin.service.impl;
 
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -37,6 +40,7 @@ public class AdminCourseReviewServiceImpl implements AdminCourseReviewService {
     private final CourseReviewRepository courseReviewRepository;
     private final LessonRepository lessonRepository;
     private final UserRepository userRepository;
+    private final AuditLogService auditLogService;
 
     @Override
     @Transactional(readOnly = true)
@@ -124,6 +128,10 @@ public class AdminCourseReviewServiceImpl implements AdminCourseReviewService {
                 .action(action)
                 .reason(reason)
                 .build());
+        auditLogService.record(admin,
+                action == ReviewAction.APPROVE ? AuditAction.COURSE_APPROVED : AuditAction.COURSE_REJECTED,
+                AuditTargetType.COURSE, courseId,
+                reason == null ? course.getTitle() : course.getTitle() + " | Lý do: " + reason);
         return CourseReviewResponse.from(review);
     }
 
