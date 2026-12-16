@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 import vn.elearning.backend_elearing.comon.dto.ErrorResponse;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
@@ -16,6 +17,7 @@ import java.time.Instant;
 /**
  * Trả lỗi 401 theo định dạng ErrorResponse chung khi thiếu, sai hoặc hết hạn access token.
  */
+@Component
 public class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();

@@ -29,6 +29,8 @@ import vn.elearning.backend_elearing.course.entity.*;
 import vn.elearning.backend_elearing.course.enums.*;
 import vn.elearning.backend_elearing.course.repository.*;
 import vn.elearning.backend_elearing.course.service.impl.*;
+import vn.elearning.backend_elearing.security.CustomAccessDeniedHandler;
+import vn.elearning.backend_elearing.security.CustomAuthenticationEntryPoint;
 import vn.elearning.backend_elearing.security.SecurityConfig;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.enums.UserRole;
@@ -77,7 +79,8 @@ class CourseModuleApiTest {
         context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("testJwt", Map.of(
                 "jwt.secret", "test-only-secret-".repeat(4),
                 "jwt.access-token-expiration", "3600", "jwt.refresh-token-expiration", "14")));
-        context.register(TestConfiguration.class, SecurityConfig.class, JwtServiceImpl.class,
+        context.register(TestConfiguration.class, SecurityConfig.class, CustomAccessDeniedHandler.class,
+                CustomAuthenticationEntryPoint.class, JwtServiceImpl.class,
                 GlobalExceptionHandler.class, CourseController.class, ChapterController.class,
                 LessonController.class, CategoryController.class, EnrollmentController.class,
                 LessonProgressController.class, CourseServiceImpl.class, ChapterServiceImpl.class,

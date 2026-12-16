@@ -28,6 +28,8 @@ import vn.elearning.backend_elearing.course.dto.response.CourseDetailResponse;
 import vn.elearning.backend_elearing.course.service.ChapterService;
 import vn.elearning.backend_elearing.course.service.CourseReviewService;
 import vn.elearning.backend_elearing.course.service.CourseService;
+import vn.elearning.backend_elearing.security.CustomAccessDeniedHandler;
+import vn.elearning.backend_elearing.security.CustomAuthenticationEntryPoint;
 import vn.elearning.backend_elearing.security.SecurityConfig;
 
 import java.util.List;
@@ -57,7 +59,8 @@ class CourseChapterEndpointsTest {
         context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("testJwt", Map.of(
                 "jwt.secret", "test-only-secret-".repeat(4),
                 "jwt.access-token-expiration", "3600", "jwt.refresh-token-expiration", "14")));
-        context.register(SecurityConfig.class, JwtServiceImpl.class, CourseController.class,
+        context.register(SecurityConfig.class, CustomAccessDeniedHandler.class,
+                CustomAuthenticationEntryPoint.class, JwtServiceImpl.class, CourseController.class,
                 ChapterController.class, GlobalExceptionHandler.class, TestConfiguration.class);
         context.refresh();
         mockMvc = MockMvcBuilders.webAppContextSetup(context)

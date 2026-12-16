@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 import vn.elearning.backend_elearing.comon.dto.ErrorResponse;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
@@ -17,6 +18,7 @@ import java.time.Instant;
  * Trả lỗi 403 theo định dạng ErrorResponse chung khi đã đăng nhập nhưng không đủ quyền
  * (ví dụ học viên/giảng viên gọi API /api/v1/admin/**).
  */
+@Component
 public class CustomAccessDeniedHandler implements AccessDeniedHandler {
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();

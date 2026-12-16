@@ -22,6 +22,7 @@ import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.user.dto.request.CreateUserRequest;
 import vn.elearning.backend_elearing.user.dto.request.UpdateUserRequest;
 import vn.elearning.backend_elearing.user.dto.response.UserResponse;
+import org.springframework.security.access.prepost.PreAuthorize;
 import vn.elearning.backend_elearing.user.service.UserService;
 
 @RestController
@@ -38,7 +39,8 @@ public class UserController {
     }
 
     @GetMapping
-    @Operation(summary = "Get a paginated list of users")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Get a paginated list of users (admin only)")
     public ApiResponse<PageResponse<UserResponse>> getAllUser(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -64,7 +66,8 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Soft delete a user")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Soft delete a user (admin only)")
     public ApiResponse<UserResponse> deleteUser(
             @PathVariable @Positive(message = "ID phải là số nguyên dương") Long id) {
         return ApiResponse.success("Xóa người dùng thành công", userService.deleteUser(id));

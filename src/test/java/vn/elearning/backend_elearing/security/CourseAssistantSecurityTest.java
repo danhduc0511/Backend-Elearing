@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Kiểm tra luật chỉ cho STUDENT gọi /api/v1/ai/course-assistant/** bằng access token thật (HS512).
  */
 @WebMvcTest(controllers = CourseAssistantController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, CustomAccessDeniedHandler.class, CustomAuthenticationEntryPoint.class})
 @TestPropertySource(properties = "jwt.secret=" + CourseAssistantSecurityTest.SECRET)
 class CourseAssistantSecurityTest {
 

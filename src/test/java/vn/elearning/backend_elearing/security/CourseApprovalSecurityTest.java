@@ -46,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * lỗi validate/sai kiểu tham số trả body ErrorResponse chuẩn.
  */
 @WebMvcTest(controllers = {AdminCourseController.class, CourseController.class})
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, CustomAccessDeniedHandler.class, CustomAuthenticationEntryPoint.class})
 @TestPropertySource(properties = "jwt.secret=" + CourseApprovalSecurityTest.SECRET)
 class CourseApprovalSecurityTest {
 
