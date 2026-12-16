@@ -107,7 +107,8 @@ class RequestLoggingSecurityTest {
                         .header("Origin", "http://localhost:5173")
                         .header("Authorization", bearer(12L)))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Expose-Headers", RequestLoggingFilter.REQUEST_ID_HEADER));
+                .andExpect(header().string("Access-Control-Expose-Headers",
+                        org.hamcrest.Matchers.containsString(RequestLoggingFilter.REQUEST_ID_HEADER)));
     }
 
     private static String bearer(Long userId) throws Exception {

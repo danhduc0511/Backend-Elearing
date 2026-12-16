@@ -1,6 +1,7 @@
 package vn.elearning.backend_elearing.security;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,6 +35,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import vn.elearning.backend_elearing.auth.enums.TokenType;
 import vn.elearning.backend_elearing.comon.logging.AuthenticatedUserMdcFilter;
 import vn.elearning.backend_elearing.comon.logging.RequestLoggingFilter;
+import vn.elearning.backend_elearing.ratelimit.RateLimitFilter;
+import vn.elearning.backend_elearing.ratelimit.RateLimitProperties;
+import vn.elearning.backend_elearing.ratelimit.TokenBucketRateLimiter;
 
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
@@ -53,6 +57,11 @@ public class SecurityConfig {
     private final CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
 
     private final UserAccessChecker userAccessChecker;
+
+    // Không có khi rate-limit.enabled=false hoặc trong test lát cắt không có Redis
+    private final ObjectProvider<TokenBucketRateLimiter> rateLimiter;
+
+    private final ObjectProvider<RateLimitProperties> rateLimitProperties;
 
     @Bean
     public PasswordEncoder passwordEncoder(){
@@ -93,6 +102,12 @@ public class SecurityConfig {
                 .addFilterAfter(new AuthenticatedUserMdcFilter(), BearerTokenAuthenticationFilter.class)
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        // Giới hạn tần suất request (Token Bucket trên Redis), chạy sau khi đã biết userId
+        TokenBucketRateLimiter limiter = rateLimiter.getIfAvailable();
+        RateLimitProperties limits = rateLimitProperties.getIfAvailable();
+        if (limiter != null && limits != null) {
+            http.addFilterAfter(new RateLimitFilter(limiter, limits), AuthenticatedUserMdcFilter.class);
+        }
         return http.build();
     }
 
@@ -117,7 +132,12 @@ public class SecurityConfig {
         ));
         // Cho phép yêu cầu kèm credentials như cookie phiên đăng nhập.
         // Cho FE đọc được mã request để hiện kèm thông báo lỗi.
-        configuration.setExposedHeaders(List.of(RequestLoggingFilter.REQUEST_ID_HEADER));
+        // Cho FE đọc số request còn lại và thời gian phải chờ khi bị 429.
+        configuration.setExposedHeaders(List.of(
+                RequestLoggingFilter.REQUEST_ID_HEADER,
+                RateLimitFilter.LIMIT_HEADER,
+                RateLimitFilter.REMAINING_HEADER,
+                "Retry-After"));
         configuration.setAllowCredentials(true);
         // Cache kết quả preflight tối đa 1 giờ (đơn vị: giây).
         configuration.setMaxAge(3600L);

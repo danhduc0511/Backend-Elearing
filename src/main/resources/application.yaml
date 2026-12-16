@@ -23,3 +23,36 @@ code-runner:
     C:          { piston: c,          version: "10.2.0",  file: main.c,    name: "C (GCC 10)" }
     JAVASCRIPT: { piston: javascript, version: "20.11.1", file: main.js,   name: "JavaScript (Node 20)" }
     SQL:        { piston: sqlite3,    version: "3.36.0",  file: main.sql,  name: "SQL (SQLite 3)" }
+
+# Giới hạn tần suất request bằng Token Bucket trên Redis (ratelimit/RateLimitFilter).
+# Request khớp nhóm đầu tiên từ trên xuống. capacity: số request dồn tối đa; nạp refill-tokens mỗi refill-period.
+rate-limit:
+  enabled: true
+  # Chỉ bật khi chạy sau proxy tin cậy; không thì client tự đặt X-Forwarded-For để né giới hạn theo IP
+  trust-forwarded-for: false
+  policies:
+    - name: auth
+      by: IP
+      capacity: 5
+      refill-tokens: 1
+      refill-period: 12s
+      paths:
+        - POST /api/v1/auth/login
+        - POST /api/v1/auth/refresh
+        - POST /api/v1/users/create
+    - name: ai
+      by: USER
+      capacity: 5
+      refill-tokens: 1
+      refill-period: 6s
+      paths:
+        - POST /api/v1/ai/course-assistant/chat
+        - POST /api/v1/mistakes/*/explain
+        - POST /api/v1/personalization/advice
+    - name: default
+      by: USER
+      capacity: 60
+      refill-tokens: 10
+      refill-period: 1s
+      paths:
+        - /api/v1/**
