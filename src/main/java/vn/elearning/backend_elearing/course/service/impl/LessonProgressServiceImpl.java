@@ -22,6 +22,7 @@ import vn.elearning.backend_elearing.user.repository.UserRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +33,7 @@ public class LessonProgressServiceImpl implements LessonProgressService {
     private final UserRepository userRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final CourseRepository courseRepository;
+    private final Clock clock;
 
     //Call khi : pause video , next Lesson , complete Lesson
     @Override
@@ -55,6 +57,10 @@ public class LessonProgressServiceImpl implements LessonProgressService {
         lessonProgress.setWatchedSeconds(request.watchedSeconds());
         //2.1 : Nếu bài học đã từng hoàn thành trước đó thì luôn giữ trạng thái hoàn thành
         lessonProgress.setIsCompleted(request.isCompleted() || lessonProgress.getIsCompleted());
+        //2.2 : Ghi thời điểm hoàn thành lần đầu (dòng thời gian hành trình học tập)
+        if (lessonProgress.getIsCompleted() && lessonProgress.getCompletedAt() == null) {
+            lessonProgress.setCompletedAt(clock.instant());
+        }
         lessonProgressRepository.save(lessonProgress);
         //3. Tự động kiểm tra nếu hoàn thành 100% thì cập nhật trạng thái Enrollment sang COMPLETED
         long totalLessons = lessonRepository.countByChapter_Course_Id(courseId);

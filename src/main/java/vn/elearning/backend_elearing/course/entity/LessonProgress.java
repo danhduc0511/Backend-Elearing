@@ -7,6 +7,7 @@ import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
 import vn.elearning.backend_elearing.user.entity.User;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 @Entity
 @Table(name = "lessons_progress")
@@ -39,4 +40,8 @@ public class LessonProgress extends BaseEntity {
     @Column(name = "is_completed", nullable = false)
     @Builder.Default
     private Boolean isCompleted = false;
+
+    // Lần đầu bài chuyển sang hoàn thành; không ghi đè ở các lần lưu sau
+    @Column(name = "completed_at")
+    private Instant completedAt;
 }
