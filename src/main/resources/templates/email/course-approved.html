@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- Email course-approved. Biến: xem NotificationEmailComposer. Khung chung: fragments/layout.html -->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: email('Khóa học của bạn đã được duyệt', ~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <tr>
+        <td style="font-size:15px;line-height:1.65;color:#3d4450;">
+            <strong style="color:#1e2024;">Khóa học của bạn đã được duyệt.</strong> Khóa học đã hiển thị công khai trên EduZone và học viên có thể đăng ký ngay.
+        </td>
+    </tr>
+    <tr>
+        <td style="padding-top:24px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                   style="background-color:#f3f6fa;border:1px solid #dbe3ee;border-radius:12px;">
+                <tr>
+                    <td style="padding:12px 20px;">
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                        <tr th:replace="~{fragments/layout :: row('Khóa học', ${courseTitle})}"></tr>
+                        <tr th:replace="~{fragments/layout :: row('Duyệt lúc', ${occurredAt})}"></tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+    <th:block th:replace="~{fragments/layout :: button('Xem khóa học', ${actionUrl})}"></th:block>
+</th:block>
+</body>
+</html>

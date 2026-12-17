@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<!--
+  Khung chung cho mọi email EduZone. HTML dạng bảng + CSS inline (Gmail/Outlook bỏ CSS ngoài, SVG).
+  Phong cách: dải đầu navy + viền xanh ngọc, thẻ trắng bo góc, nút cam căn giữa, chân trang trong thẻ.
+  - email(title, content): cả email; title là <title>, content là fragment phần thân của từng loại.
+    Lời chào đọc biến ${name} của template.
+  - row(label, value): 1 dòng trong khung thông tin.
+  - button(text, url): nút chính + dòng link dự phòng.
+-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:fragment="email(title, content)">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title th:text="${title}">EduZone</title>
+</head>
+<body style="margin:0;padding:0;background-color:#eef1f5;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#eef1f5;">
+    <tr>
+        <td align="center" style="padding:32px 16px;">
+            <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"
+                   style="width:100%;max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(15,32,68,0.12);font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e2024;">
+                <!-- Dải đầu -->
+                <tr>
+                    <td style="background-color:#1e3a6e;background-image:linear-gradient(135deg,#1e3a6e 0%,#2b5390 100%);border-bottom:4px solid #22c3dd;padding:28px 36px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                                <td width="56" height="56" align="center" valign="middle"
+                                    style="width:56px;height:56px;border-radius:28px;background-color:#ffffff;border:3px solid #22c3dd;color:#1e3a6e;font-size:24px;font-weight:800;line-height:50px;">E</td>
+                                <td style="padding-left:16px;">
+                                    <div style="font-size:22px;line-height:1.2;font-weight:800;letter-spacing:0.04em;color:#ffffff;">EDUZONE</div>
+                                    <div style="width:40px;height:3px;margin:8px 0 8px 0;background-color:#22c3dd;border-radius:2px;font-size:0;line-height:0;">&nbsp;</div>
+                                    <div style="font-size:13px;line-height:1.4;color:#dbe6f5;">Nền tảng học tập trực tuyến</div>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                <!-- Thân -->
+                <tr>
+                    <td style="padding:36px 36px 32px 36px;">
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                                <td style="padding-bottom:16px;">
+                                    <h1 style="margin:0;font-size:22px;line-height:1.35;font-weight:700;color:#1e2024;">
+                                        Xin chào <span style="color:#2463eb;" th:text="${name}">Học viên</span>! 👋
+                                    </h1>
+                                </td>
+                            </tr>
+                            <th:block th:replace="${content}"></th:block>
+                        </table>
+                    </td>
+                </tr>
+                <!-- Chân trang -->
+                <tr>
+                    <td align="center" style="background-color:#f8f9fb;border-top:1px solid #e8ebf0;padding:20px 36px;font-size:12px;line-height:1.7;color:#7a828e;">
+                        &copy; <span th:text="${#temporals.format(#temporals.createNow(), 'yyyy')}">2026</span> EduZone E-Learning. Mọi quyền được bảo lưu.<br>
+                        Email này được gửi tự động, vui lòng không trả lời.
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
+
+<!-- Dòng trong khung thông tin: nhãn in hoa nhỏ bên trái, giá trị đậm bên phải -->
+<tr th:fragment="row(label, value)">
+    <td valign="top" style="padding:7px 12px 7px 0;font-size:11px;line-height:20px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#6b7684;white-space:nowrap;" th:text="${label}">Nhãn</td>
+    <td align="right" valign="top" style="padding:7px 0;font-size:14px;line-height:20px;font-weight:700;color:#1e2024;" th:text="${value}">Giá trị</td>
+</tr>
+
+<!-- Nút chính (cam, căn giữa) + link dự phòng -->
+<th:block th:fragment="button(text, url)">
+    <tr>
+        <td align="center" style="padding-top:28px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                    <td align="center" style="border-radius:10px;background-color:#ea580c;box-shadow:0 6px 16px rgba(234,88,12,0.35);">
+                        <a th:href="${url}" href="#" th:text="${text}"
+                           style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:700;line-height:20px;color:#ffffff;text-decoration:none;border-radius:10px;">Nút</a>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+    <tr>
+        <td style="padding-top:28px;font-size:12px;line-height:1.6;color:#6b7684;">
+            Nếu nút bấm trên không hoạt động, bạn có thể sao chép đường dẫn sau vào trình duyệt:<br>
+            <a th:href="${url}" href="#" th:text="${url}" style="color:#2463eb;word-break:break-all;">link</a>
+        </td>
+    </tr>
+</th:block>

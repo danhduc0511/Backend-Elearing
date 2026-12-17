@@ -24,6 +24,13 @@ code-runner:
     JAVASCRIPT: { piston: javascript, version: "20.11.1", file: main.js,   name: "JavaScript (Node 20)" }
     SQL:        { piston: sqlite3,    version: "3.36.0",  file: main.sql,  name: "SQL (SQLite 3)" }
 
+# Thông báo trong app + email (package notification)
+notification:
+  mail-from: ${MAIL_FROM:EduZone <no-reply@eduzone.local>}
+  # Gốc URL FE để dựng link trong email
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  support-email: ${SUPPORT_EMAIL:support@eduzone.local}
+
 # Giới hạn tần suất request bằng Token Bucket trên Redis (ratelimit/RateLimitFilter).
 # Request khớp nhóm đầu tiên từ trên xuống. capacity: số request dồn tối đa; nạp refill-tokens mỗi refill-period.
 rate-limit:
