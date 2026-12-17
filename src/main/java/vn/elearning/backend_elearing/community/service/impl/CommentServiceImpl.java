@@ -99,6 +99,9 @@ public class CommentServiceImpl implements CommentService {
         }
         if (comment.getLesson() != null) {
             params.put(NotificationParams.LESSON_ID, String.valueOf(comment.getLesson().getId()));
+            Long courseId = comment.getLesson().getChapter() == null || comment.getLesson().getChapter().getCourse() == null
+                    ? null : comment.getLesson().getChapter().getCourse().getId();
+            params.put(NotificationParams.COURSE_ID, courseId == null ? null : String.valueOf(courseId));
         }
         params.put(NotificationParams.SNIPPET, snippet(comment.getContent()));
         notificationPublisher.publish(NotificationType.COMMENT_REPLY, recipient.getId(), params);

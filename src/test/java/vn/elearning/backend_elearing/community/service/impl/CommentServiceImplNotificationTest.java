@@ -94,13 +94,19 @@ class CommentServiceImplNotificationTest {
     void replyInLesson_notifiesParentOwnerWithLessonId() {
         Lesson lesson = new Lesson();
         lesson.setId(8L);
+        vn.elearning.backend_elearing.course.entity.Course course = new vn.elearning.backend_elearing.course.entity.Course();
+        course.setId(3L);
+        vn.elearning.backend_elearing.course.entity.Chapter chapter = new vn.elearning.backend_elearing.course.entity.Chapter();
+        chapter.setCourse(course);
+        lesson.setChapter(chapter);
         when(lessonRepository.findById(8L)).thenReturn(Optional.of(lesson));
         Comment parent = Comment.builder().id(71L).user(parentOwner).lesson(lesson).content("hỏi").build();
         when(commentRepository.findById(71L)).thenReturn(Optional.of(parent));
 
         service.createComment(new CreateCommentRequest(8L, TargetType.LESSON, 71L, "Trả lời"), 1L);
 
-        assertThat(capturedParams(3L)).containsEntry("lessonId", "8").doesNotContainKey("postId");
+        assertThat(capturedParams(3L)).containsEntry("lessonId", "8").containsEntry("courseId", "3")
+                .doesNotContainKey("postId");
     }
 
     @Test

@@ -41,9 +41,11 @@ class NotificationServiceImplTest {
     }
 
     private static Notification notification(long id, boolean read) {
-        return Notification.builder().id(id).userId(USER_ID).type(NotificationType.COURSE_APPROVED)
+        Notification n = Notification.builder().id(id).userId(USER_ID).type(NotificationType.COURSE_APPROVED)
                 .title("Khóa học đã được duyệt").content("Khóa Java đã được duyệt").link("/courses/java")
-                .read(read).createdAt(Instant.parse("2026-12-17T07:00:00Z")).build();
+                .read(read).build();
+        n.setCreatedAt(Instant.parse("2026-12-17T07:00:00Z"));
+        return n;
     }
 
     @Test

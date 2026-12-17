@@ -2,8 +2,7 @@ package vn.elearning.backend_elearing.notification.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import vn.elearning.backend_elearing.comon.entity.BaseEntity;
 import vn.elearning.backend_elearing.notification.enums.NotificationType;
 
 import java.time.Instant;
@@ -11,13 +10,12 @@ import java.time.Instant;
 // Một thông báo trong app của một người dùng
 @Entity
 @Table(name = "notifications")
-@EntityListeners(AuditingEntityListener.class)
 @Getter
 @Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class Notification {
+public class Notification extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,10 +41,6 @@ public class Notification {
     @Builder.Default
     @Column(name = "is_read", nullable = false)
     private boolean read = false;
-
-    @CreatedDate
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
 
     @Column(name = "read_at")
     private Instant readAt;

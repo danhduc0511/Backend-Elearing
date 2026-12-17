@@ -21,6 +21,6 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     Optional<Notification> findByIdAndUserId(Long id, Long userId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update Notification n set n.read = true, n.readAt = :now where n.userId = :userId and n.read = false")
+    @Query("update Notification n set n.read = true, n.readAt = :now, n.updatedAt = :now where n.userId = :userId and n.read = false")
     int markAllRead(@Param("userId") Long userId, @Param("now") Instant now);
 }
