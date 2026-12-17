@@ -7,6 +7,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import vn.elearning.backend_elearing.comon.entity.BaseEntity;
 import vn.elearning.backend_elearing.course.entity.Course;
+import vn.elearning.backend_elearing.course.entity.Lesson;
 import vn.elearning.backend_elearing.exercises.enums.Difficulty;
 import vn.elearning.backend_elearing.exercises.enums.QuestionType;
 import vn.elearning.backend_elearing.user.entity.User;
@@ -34,6 +35,11 @@ public class Question extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "course_id", nullable = false)
     private Course course;
+
+    // Bài học trong khóa mà câu thuộc về; null là chưa gắn bài
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "lesson_id")
+    private Lesson lesson;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by", nullable = false)

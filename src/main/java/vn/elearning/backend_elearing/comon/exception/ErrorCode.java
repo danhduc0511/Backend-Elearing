@@ -61,6 +61,7 @@ public enum ErrorCode {
     CODE_RUNNER_UNAVAILABLE(5017, "Máy chấm code đang bận, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
     CODE_RUN_RATE_LIMITED(5018, "Bạn chạy thử quá nhanh, vui lòng thử lại sau ít giây", HttpStatus.TOO_MANY_REQUESTS),
     CODE_LANGUAGE_NOT_ALLOWED(5019, "Ngôn ngữ không được dùng cho câu hỏi này", HttpStatus.BAD_REQUEST),
+    QUESTION_LESSON_NOT_IN_COURSE(5020, "Bài học không thuộc khóa của câu hỏi", HttpStatus.BAD_REQUEST),
 
     ARTICLE_NOT_FOUND(6000, "Không tìm thấy bài viết blog", HttpStatus.NOT_FOUND),
     ARTICLE_INVALID_STATUS_TRANSITION(6001, "Không thể chuyển bài viết sang trạng thái này", HttpStatus.CONFLICT),

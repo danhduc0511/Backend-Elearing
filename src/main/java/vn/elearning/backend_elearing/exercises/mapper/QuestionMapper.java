@@ -2,6 +2,7 @@ package vn.elearning.backend_elearing.exercises.mapper;
 
 import org.springframework.stereotype.Component;
 import vn.elearning.backend_elearing.course.entity.Course;
+import vn.elearning.backend_elearing.course.entity.Lesson;
 import vn.elearning.backend_elearing.exercises.dto.request.CodeQuestionRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.OptionRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.QuestionRequest;
@@ -84,9 +85,13 @@ public class QuestionMapper {
     }
 
     public BankQuestionResponse toBankResponse(Question question, long exerciseCount) {
+        Lesson lesson = question.getLesson();
         return BankQuestionResponse.builder()
                 .id(String.valueOf(question.getId()))
                 .courseId(String.valueOf(question.getCourse().getId()))
+                .chapterId(lesson == null ? null : String.valueOf(lesson.getChapter().getId()))
+                .lessonId(lesson == null ? null : String.valueOf(lesson.getId()))
+                .lessonTitle(lesson == null ? null : lesson.getLessonName())
                 .questionType(question.getQuestionType())
                 .content(question.getContent())
                 .score(question.getScore())
@@ -104,10 +109,14 @@ public class QuestionMapper {
 
     public BankQuestionSummaryResponse toBankSummary(Question question, long exerciseCount) {
         Course course = question.getCourse();
+        Lesson lesson = question.getLesson();
         return BankQuestionSummaryResponse.builder()
                 .id(String.valueOf(question.getId()))
                 .courseId(String.valueOf(course.getId()))
                 .courseTitle(course.getTitle())
+                .chapterId(lesson == null ? null : String.valueOf(lesson.getChapter().getId()))
+                .lessonId(lesson == null ? null : String.valueOf(lesson.getId()))
+                .lessonTitle(lesson == null ? null : lesson.getLessonName())
                 .questionType(question.getQuestionType())
                 .content(question.getContent())
                 .score(question.getScore())

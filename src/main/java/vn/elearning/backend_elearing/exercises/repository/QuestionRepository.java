@@ -20,13 +20,19 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     // Lọc câu ngân hàng chưa xóa trong các khóa của giảng viên teacherId.
     // keywordPattern luôn khác null: service truyền "%từ khóa%" đã viết thường, escape %, _ và ! bằng '!', hoặc "%" để không lọc.
-    // Fetch join khóa học (ManyToOne) nên phân trang vẫn chạy ở DB; lựa chọn nạp theo lô nhờ @BatchSize.
+    // unassigned = true chỉ lấy câu chưa gắn bài (khi đó service bỏ chapterId, lessonId).
+    // Fetch join khóa, bài, chương (đều ManyToOne) nên phân trang vẫn chạy ở DB; lựa chọn nạp theo lô nhờ @BatchSize.
     @Query(value = """
             SELECT q FROM Question q
             JOIN FETCH q.course c
+            LEFT JOIN FETCH q.lesson l
+            LEFT JOIN FETCH l.chapter ch
             WHERE c.teacher.id = :teacherId
               AND q.deletedAt IS NULL
               AND (:courseId IS NULL OR c.id = :courseId)
+              AND (:chapterId IS NULL OR ch.id = :chapterId)
+              AND (:lessonId IS NULL OR l.id = :lessonId)
+              AND (:unassigned = false OR q.lesson IS NULL)
               AND (:questionType IS NULL OR q.questionType = :questionType)
               AND (:difficulty IS NULL OR q.difficulty = :difficulty)
               AND (:tag IS NULL OR q.tag = :tag)
@@ -35,9 +41,14 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             countQuery = """
                     SELECT COUNT(q) FROM Question q
                     JOIN q.course c
+                    LEFT JOIN q.lesson l
+                    LEFT JOIN l.chapter ch
                     WHERE c.teacher.id = :teacherId
                       AND q.deletedAt IS NULL
                       AND (:courseId IS NULL OR c.id = :courseId)
+                      AND (:chapterId IS NULL OR ch.id = :chapterId)
+                      AND (:lessonId IS NULL OR l.id = :lessonId)
+                      AND (:unassigned = false OR q.lesson IS NULL)
                       AND (:questionType IS NULL OR q.questionType = :questionType)
                       AND (:difficulty IS NULL OR q.difficulty = :difficulty)
                       AND (:tag IS NULL OR q.tag = :tag)
@@ -45,11 +56,24 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
                     """)
     Page<Question> search(@Param("teacherId") Long teacherId,
                           @Param("courseId") Long courseId,
+                          @Param("chapterId") Long chapterId,
+                          @Param("lessonId") Long lessonId,
+                          @Param("unassigned") boolean unassigned,
                           @Param("questionType") QuestionType questionType,
                           @Param("difficulty") Difficulty difficulty,
                           @Param("tag") String tag,
                           @Param("keywordPattern") String keywordPattern,
                           Pageable pageable);
+
+    // Số câu chưa xóa của một khóa theo từng bài; dòng lessonId null là câu chưa gắn bài
+    @Query("""
+            SELECT l.id AS lessonId, COUNT(q) AS questionCount
+            FROM Question q
+            LEFT JOIN q.lesson l
+            WHERE q.course.id = :courseId AND q.deletedAt IS NULL
+            GROUP BY l.id
+            """)
+    List<LessonQuestionCount> countByLessonOfCourse(@Param("courseId") Long courseId);
 
     // Câu chưa xóa nếu thuộc khóa của giảng viên; không phải chủ khóa coi như không tồn tại
     Optional<Question> findByIdAndCourse_Teacher_IdAndDeletedAtIsNull(Long id, Long teacherId);

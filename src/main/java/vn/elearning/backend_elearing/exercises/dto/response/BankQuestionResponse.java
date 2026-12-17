@@ -15,6 +15,9 @@ import java.util.List;
 public record BankQuestionResponse(
         String id,
         String courseId,
+        String chapterId,   // null khi chưa gắn bài
+        String lessonId,
+        String lessonTitle,
         QuestionType questionType,
         String content,
         BigDecimal score,

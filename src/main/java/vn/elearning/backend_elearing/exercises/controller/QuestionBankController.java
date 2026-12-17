@@ -33,6 +33,7 @@ import vn.elearning.backend_elearing.exercises.dto.request.UpdateBankQuestionReq
 import vn.elearning.backend_elearing.exercises.dto.request.VerifyCodeRequest;
 import vn.elearning.backend_elearing.exercises.dto.response.BankQuestionResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.BankQuestionSummaryResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.QuestionCountsResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.RunCodeResponse;
 import vn.elearning.backend_elearing.exercises.excel.QuestionExcelFormat;
@@ -62,11 +63,14 @@ public class QuestionBankController {
     }
 
     @GetMapping
-    @Operation(summary = "Danh sách câu trong ngân hàng, phân trang và lọc")
+    @Operation(summary = "Danh sách câu trong ngân hàng, phân trang; lọc theo khóa, chương, bài hoặc câu chưa gắn bài")
     @SecurityRequirement(name = "bearerAuth")
     public ApiResponse<PageResponse<BankQuestionSummaryResponse>> getQuestions(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(required = false) Long courseId,
+            @RequestParam(required = false) Long chapterId,
+            @RequestParam(required = false) Long lessonId,
+            @RequestParam(defaultValue = "false") boolean unassigned,
             @RequestParam(required = false) QuestionType questionType,
             @RequestParam(required = false) Difficulty difficulty,
             @RequestParam(required = false) String tag,
@@ -76,7 +80,16 @@ public class QuestionBankController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String direction) {
         return ApiResponse.success("Lấy danh sách câu hỏi thành công", questionBankService.getQuestions(
-                JwtUser.userId(jwt), courseId, questionType, difficulty, tag, keyword, page, size, sortBy, direction));
+                JwtUser.userId(jwt), courseId, chapterId, lessonId, unassigned, questionType, difficulty, tag, keyword, page, size, sortBy, direction));
+    }
+
+    @GetMapping("/counts")
+    @Operation(summary = "Số câu ngân hàng của khóa theo từng bài, kèm số câu chưa gắn bài")
+    @SecurityRequirement(name = "bearerAuth")
+    public ApiResponse<QuestionCountsResponse> countQuestions(
+            @RequestParam Long courseId, @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Lấy số câu hỏi thành công",
+                questionBankService.countQuestions(courseId, JwtUser.userId(jwt)));
     }
 
     @GetMapping("/{id}")
@@ -129,16 +142,17 @@ public class QuestionBankController {
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Import câu hỏi từ Excel vào ngân hàng của khóa; một dòng lỗi thì không lưu câu nào")
+    @Operation(summary = "Import câu hỏi từ Excel vào ngân hàng của khóa (và bài nếu có); một dòng lỗi thì không lưu câu nào")
     @SecurityRequirement(name = "bearerAuth")
     public ApiResponse<QuestionImportResponse> importQuestions(
             @RequestParam Long courseId,
+            @RequestParam(required = false) Long lessonId,
             @RequestParam("file") MultipartFile file,
             @AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.<QuestionImportResponse>builder()
                 .code(HttpStatus.CREATED.value())
                 .message("Import câu hỏi thành công")
-                .data(questionBankService.importQuestions(courseId, file, JwtUser.userId(jwt)))
+                .data(questionBankService.importQuestions(courseId, lessonId, file, JwtUser.userId(jwt)))
                 .build();
     }
 }

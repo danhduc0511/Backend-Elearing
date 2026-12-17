@@ -99,7 +99,12 @@ public class ExerciseServiceImpl implements ExerciseService {
         // 5. Câu soạn tay lưu vào ngân hàng rồi nối trước; câu ngân hàng nối sau, theo thứ tự gửi lên
         if (!manualQuestions.isEmpty()) {
             questionRepository.saveAll(manualQuestions.stream()
-                            .map(question -> questionMapper.toEntity(question, course, teacher, request.difficulty(), null))
+                            .map(question -> {
+                                // Câu soạn tay trong đề vào ngân hàng, gắn luôn bài của đề
+                                Question saved = questionMapper.toEntity(question, course, teacher, request.difficulty(), null);
+                                saved.setLesson(lesson);
+                                return saved;
+                            })
                             .toList())
                     .forEach(question -> appendQuestion(exercise, question, null));
         }

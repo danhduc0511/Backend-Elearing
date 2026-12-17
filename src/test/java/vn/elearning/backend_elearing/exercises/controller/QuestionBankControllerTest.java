@@ -15,6 +15,8 @@ import vn.elearning.backend_elearing.coderunner.service.CodeRunService;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.exception.GlobalExceptionHandler;
+import vn.elearning.backend_elearing.comon.dto.PageResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.QuestionCountsResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportError;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.RunCaseResult;
@@ -100,7 +102,7 @@ class QuestionBankControllerTest {
     @Test
     void importReturnsRowErrorsWithBadRequest() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "cau-hoi.xlsx", QuestionExcelFormat.CONTENT_TYPE, new byte[]{1});
-        when(service.importQuestions(eq(3L), any(), eq(5L))).thenThrow(new AppException(ErrorCode.QUESTION_IMPORT_INVALID,
+        when(service.importQuestions(eq(3L), any(), any(), eq(5L))).thenThrow(new AppException(ErrorCode.QUESTION_IMPORT_INVALID,
                 List.of(new QuestionImportError(38, "Đáp án đúng", "Đáp án 'G' không hợp lệ, chỉ dùng chữ A–F"))));
 
         mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3"))
@@ -114,12 +116,55 @@ class QuestionBankControllerTest {
     @Test
     void importReturnsCreatedWithIds() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "cau-hoi.xlsx", QuestionExcelFormat.CONTENT_TYPE, new byte[]{1});
-        when(service.importQuestions(eq(3L), any(), eq(5L))).thenReturn(new QuestionImportResponse(2, List.of("7", "8")));
+        when(service.importQuestions(eq(3L), any(), any(), eq(5L))).thenReturn(new QuestionImportResponse(2, List.of("7", "8")));
 
         mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.importedCount").value(2))
                 .andExpect(jsonPath("$.data.questionIds[1]").value("8"));
+    }
+
+    @Test
+    void importPassesLessonId() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "cau-hoi.xlsx", QuestionExcelFormat.CONTENT_TYPE, new byte[]{1});
+        when(service.importQuestions(eq(3L), eq(40L), any(), eq(5L))).thenReturn(new QuestionImportResponse(1, List.of("9")));
+
+        mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3").param("lessonId", "40"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.questionIds[0]").value("9"));
+    }
+
+    @Test
+    void listPassesChapterLessonAndUnassignedFilters() throws Exception {
+        when(service.getQuestions(eq(5L), eq(3L), eq(20L), eq(40L), eq(true), any(), any(), any(), any(),
+                eq(1), eq(10), eq("createdAt"), eq("desc")))
+                .thenReturn(new PageResponse<>(List.of(), 1, 10, 0, 0));
+
+        mockMvc.perform(get("/api/v1/question-bank").param("courseId", "3").param("chapterId", "20")
+                        .param("lessonId", "40").param("unassigned", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(0));
+    }
+
+    @Test
+    void countsReturnsPerLessonCounts() throws Exception {
+        when(service.countQuestions(3L, 5L)).thenReturn(new QuestionCountsResponse("3", 7, 2,
+                List.of(new QuestionCountsResponse.LessonCount("40", 5))));
+
+        mockMvc.perform(get("/api/v1/question-bank/counts").param("courseId", "3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(7))
+                .andExpect(jsonPath("$.data.unassigned").value(2))
+                .andExpect(jsonPath("$.data.lessons[0].lessonId").value("40"))
+                .andExpect(jsonPath("$.data.lessons[0].count").value(5));
+    }
+
+    @Test
+    void countsReturnsNotFoundForCourseOfAnotherTeacher() throws Exception {
+        when(service.countQuestions(3L, 5L)).thenThrow(new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        mockMvc.perform(get("/api/v1/question-bank/counts").param("courseId", "3"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

@@ -13,6 +13,9 @@ public record BankQuestionSummaryResponse(
         String id,
         String courseId,
         String courseTitle,
+        String chapterId,   // null khi chưa gắn bài
+        String lessonId,
+        String lessonTitle,
         QuestionType questionType,
         String content,
         BigDecimal score,

@@ -10,6 +10,9 @@ public record CreateBankQuestionRequest(
         @NotNull(message = "Khóa học không được để trống")
         Long courseId,
 
+        // Bài học trong khóa, null là chưa gắn bài
+        Long lessonId,
+
         @NotNull(message = "Độ khó không được để trống")
         Difficulty difficulty,
 

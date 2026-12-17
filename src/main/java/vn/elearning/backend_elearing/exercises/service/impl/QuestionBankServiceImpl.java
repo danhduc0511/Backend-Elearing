@@ -11,11 +11,14 @@ import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.util.TextUtils;
 import vn.elearning.backend_elearing.course.entity.Course;
+import vn.elearning.backend_elearing.course.entity.Lesson;
+import vn.elearning.backend_elearing.course.repository.LessonRepository;
 import vn.elearning.backend_elearing.exercises.dto.request.CreateBankQuestionRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.QuestionRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.UpdateBankQuestionRequest;
 import vn.elearning.backend_elearing.exercises.dto.response.BankQuestionResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.BankQuestionSummaryResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.QuestionCountsResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportResponse;
 import vn.elearning.backend_elearing.exercises.entity.Question;
 import vn.elearning.backend_elearing.exercises.enums.Difficulty;
@@ -32,6 +35,7 @@ import vn.elearning.backend_elearing.exercises.service.QuestionRules;
 import vn.elearning.backend_elearing.user.entity.User;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -46,6 +50,7 @@ public class QuestionBankServiceImpl implements QuestionBankService {
     private static final Set<String> SORT_FIELDS = Set.of("id", "score", "difficulty", "createdAt", "updatedAt");
 
     private final QuestionRepository questionRepository;
+    private final LessonRepository lessonRepository;
     private final ExerciseAccess exerciseAccess;
     private final QuestionRules questionRules;
     private final QuestionMapper questionMapper;
@@ -60,9 +65,13 @@ public class QuestionBankServiceImpl implements QuestionBankService {
         User teacher = exerciseAccess.requireTeacher(userId);
         Course course = exerciseAccess.findOwnedCourse(request.courseId(), userId);
 
-        // 2. Kiểm tra câu theo luật chung rồi lưu
+        // 2. Bài (nếu có) phải thuộc khóa này
+        Lesson lesson = findLessonOfCourse(request.lessonId(), course.getId());
+
+        // 3. Kiểm tra câu theo luật chung rồi lưu
         questionRules.validate(request.question());
         Question question = questionMapper.toEntity(request.question(), course, teacher, request.difficulty(), request.tag());
+        question.setLesson(lesson);
         return questionMapper.toBankResponse(questionRepository.save(question), 0);
     }
 
@@ -70,17 +79,19 @@ public class QuestionBankServiceImpl implements QuestionBankService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<BankQuestionSummaryResponse> getQuestions(
-            Long userId, Long courseId, QuestionType questionType, Difficulty difficulty, String tag, String keyword,
-            int page, int size, String sortBy, String direction) {
+            Long userId, Long courseId, Long chapterId, Long lessonId, boolean unassigned, QuestionType questionType,
+            Difficulty difficulty, String tag, String keyword, int page, int size, String sortBy, String direction) {
         // 1. Kiểm tra tham số phân trang và sắp xếp
         Pageable pageable = PagingRules.pageable(page, size, MAX_PAGE_SIZE, sortBy, direction, SORT_FIELDS);
 
         // 2. Chỉ giảng viên
         exerciseAccess.requireTeacher(userId);
 
-        // 3. Truy vấn trang câu hỏi rồi đếm số đề dùng từng câu bằng một query
-        Page<Question> questionPage = questionRepository.search(userId, courseId, questionType, difficulty,
-                TextUtils.stripToNull(tag), toKeywordPattern(keyword), pageable);
+        // 3. Truy vấn trang câu hỏi rồi đếm số đề dùng từng câu bằng một query.
+        //    "Chưa gắn bài" loại trừ lọc theo chương/bài nên bỏ hai lọc đó
+        Page<Question> questionPage = questionRepository.search(userId, courseId,
+                unassigned ? null : chapterId, unassigned ? null : lessonId, unassigned,
+                questionType, difficulty, TextUtils.stripToNull(tag), toKeywordPattern(keyword), pageable);
         Map<Long, Long> exerciseCounts = countExercises(questionPage.getContent());
         return PageResponse.from(questionPage.map(question ->
                 questionMapper.toBankSummary(question, exerciseCounts.getOrDefault(question.getId(), 0L))));
@@ -116,8 +127,9 @@ public class QuestionBankServiceImpl implements QuestionBankService {
         question.getTestCases().clear();
         questionRepository.flush();
 
-        // 4. Ghi đè nội dung và lựa chọn mới
+        // 4. Ghi đè nội dung, lựa chọn mới và bài (trong cùng khóa)
         questionMapper.updateEntity(question, data, request.difficulty(), request.tag());
+        question.setLesson(findLessonOfCourse(request.lessonId(), question.getCourse().getId()));
 
         Question saved = questionRepository.saveAndFlush(question);
         return questionMapper.toBankResponse(saved, countExercises(List.of(saved)).getOrDefault(questionId, 0L));
@@ -135,14 +147,19 @@ public class QuestionBankServiceImpl implements QuestionBankService {
     // Import Excel vào ngân hàng của khóa: một dòng lỗi thì không lưu câu nào (reader ném lỗi trước khi lưu)
     @Override
     @Transactional
-    public QuestionImportResponse importQuestions(Long courseId, MultipartFile file, Long userId) {
-        // 1. Chỉ giảng viên chủ khóa
+    public QuestionImportResponse importQuestions(Long courseId, Long lessonId, MultipartFile file, Long userId) {
+        // 1. Chỉ giảng viên chủ khóa; bài (nếu có) phải thuộc khóa
         User teacher = exerciseAccess.requireTeacher(userId);
         Course course = exerciseAccess.findOwnedCourse(courseId, userId);
+        Lesson lesson = findLessonOfCourse(lessonId, course.getId());
 
         // 2. Đọc và kiểm tra toàn bộ file
         List<Question> questions = questionExcelReader.read(file).stream()
-                .map(row -> questionMapper.toEntity(row.question(), course, teacher, row.difficulty(), row.tag()))
+                .map(row -> {
+                    Question question = questionMapper.toEntity(row.question(), course, teacher, row.difficulty(), row.tag());
+                    question.setLesson(lesson);
+                    return question;
+                })
                 .toList();
 
         // 3. Lưu tất cả trong một transaction, trả id theo thứ tự dòng
@@ -152,9 +169,43 @@ public class QuestionBankServiceImpl implements QuestionBankService {
         return new QuestionImportResponse(ids.size(), ids);
     }
 
+    // Số câu theo từng bài của một khóa, kèm số câu chưa gắn bài, để hiện trên cây Chương → Bài
+    @Override
+    @Transactional(readOnly = true)
+    public QuestionCountsResponse countQuestions(Long courseId, Long userId) {
+        // 1. Chỉ giảng viên chủ khóa
+        exerciseAccess.requireTeacher(userId);
+        exerciseAccess.findOwnedCourse(courseId, userId);
+
+        // 2. Một query gom theo bài; dòng lessonId null là câu chưa gắn bài
+        long total = 0;
+        long unassigned = 0;
+        List<QuestionCountsResponse.LessonCount> lessons = new ArrayList<>();
+        for (QuestionRepository.LessonQuestionCount row : questionRepository.countByLessonOfCourse(courseId)) {
+            long count = row.getQuestionCount();
+            total += count;
+            if (row.getLessonId() == null) {
+                unassigned = count;
+            } else {
+                lessons.add(new QuestionCountsResponse.LessonCount(String.valueOf(row.getLessonId()), count));
+            }
+        }
+        return new QuestionCountsResponse(String.valueOf(courseId), total, unassigned, lessons);
+    }
+
     @Override
     public byte[] getImportTemplate() {
         return questionExcelTemplate.build();
+    }
+
+    // Bài của khóa courseId, null nếu không chọn bài; bài không có hoặc thuộc khóa khác thì báo lỗi
+    private Lesson findLessonOfCourse(Long lessonId, Long courseId) {
+        if (lessonId == null) {
+            return null;
+        }
+        return lessonRepository.findWithCourseById(lessonId)
+                .filter(lesson -> lesson.getChapter().getCourse().getId().equals(courseId))
+                .orElseThrow(() -> new AppException(ErrorCode.QUESTION_LESSON_NOT_IN_COURSE));
     }
 
     // Câu chưa xóa thuộc khóa của giảng viên; người khác nhận lỗi không tìm thấy

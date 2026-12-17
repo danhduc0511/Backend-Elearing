@@ -9,13 +9,14 @@ import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportRespon
 import vn.elearning.backend_elearing.exercises.enums.Difficulty;
 import vn.elearning.backend_elearing.exercises.enums.QuestionType;
 import org.springframework.web.multipart.MultipartFile;
+import vn.elearning.backend_elearing.exercises.dto.response.QuestionCountsResponse;
 
 public interface QuestionBankService {
 
     BankQuestionResponse createQuestion(CreateBankQuestionRequest request, Long userId);
 
     PageResponse<BankQuestionSummaryResponse> getQuestions(
-            Long userId, Long courseId, QuestionType questionType, Difficulty difficulty, String tag, String keyword,
+            Long userId, Long courseId, Long chapterId, Long lessonId, boolean unassigned, QuestionType questionType, Difficulty difficulty, String tag, String keyword,
             int page, int size, String sortBy, String direction);
 
     BankQuestionResponse getQuestion(Long questionId, Long userId);
@@ -24,7 +25,9 @@ public interface QuestionBankService {
 
     void deleteQuestion(Long questionId, Long userId);
 
-    QuestionImportResponse importQuestions(Long courseId, MultipartFile file, Long userId);
+    QuestionImportResponse importQuestions(Long courseId, Long lessonId, MultipartFile file, Long userId);
+
+    QuestionCountsResponse countQuestions(Long courseId, Long userId);
 
     byte[] getImportTemplate();
 }
