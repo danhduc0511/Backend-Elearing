@@ -77,4 +77,13 @@ class InAppNotificationComposerTest {
     void accountLockedHasNoInAppContent() {
         assertThat(composer.compose(new NotificationMessage(NotificationType.ACCOUNT_LOCKED, 7L, Map.of(), null))).isEmpty();
     }
+
+    @Test
+    void courseAnnouncement() {
+        InAppContent c = compose(NotificationType.COURSE_ANNOUNCEMENT,
+                Map.of("courseId", "30", "courseTitle", "Java", "title", "Lịch thi", "content", "Thi thứ Bảy.\nMang laptop."));
+        assertThat(c.title()).isEqualTo("Java: Lịch thi");
+        assertThat(c.content()).isEqualTo("Thi thứ Bảy.\nMang laptop.");
+        assertThat(c.link()).isEqualTo("/learn/30");
+    }
 }

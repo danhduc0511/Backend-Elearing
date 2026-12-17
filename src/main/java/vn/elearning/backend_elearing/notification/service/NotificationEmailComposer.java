@@ -64,6 +64,14 @@ public class NotificationEmailComposer {
                 vars.put("actionUrl", link("/login"));
                 yield content("Vai trò tài khoản EduZone đã thay đổi", "role-changed", vars);
             }
+            case COURSE_ANNOUNCEMENT -> {
+                String title = orEmpty(message.param(NotificationParams.TITLE));
+                vars.put("announcementTitle", title);
+                vars.put("message", orEmpty(message.param(NotificationParams.CONTENT)));
+                vars.put("instructorName", orEmpty(message.param(NotificationParams.INSTRUCTOR_NAME)));
+                vars.put("actionUrl", link("/learn/" + encode(message.param(NotificationParams.COURSE_ID))));
+                yield content("[" + courseTitle + "] " + title, "course-announcement", vars);
+            }
             case ACCOUNT_LOCKED -> content("Tài khoản EduZone của bạn đã bị khóa", "account-locked", vars);
             case NEW_STUDENT, COMMENT_REPLY -> Optional.empty();
         };

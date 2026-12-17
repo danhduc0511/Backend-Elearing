@@ -8,7 +8,9 @@ public enum NotificationType {
     NEW_STUDENT(true, false),
     COMMENT_REPLY(true, false),
     ACCOUNT_LOCKED(false, true),
-    ROLE_CHANGED(true, true);
+    ROLE_CHANGED(true, true),
+    /** Giảng viên gửi thông báo cho học viên đang học khóa. */
+    COURSE_ANNOUNCEMENT(true, true);
 
     private final boolean inApp;
     private final boolean email;

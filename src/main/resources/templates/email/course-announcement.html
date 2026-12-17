@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- Email course-announcement: thông báo giảng viên gửi cho học viên khóa học.
+     Biến: xem NotificationEmailComposer (tiêu đề ${announcementTitle}, nội dung ${message}: "title", "content" trùng tham số của khung layout). Nội dung in dạng text (tự escape), giữ xuống dòng bằng pre-line. -->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: email('Thông báo từ khóa học', ~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <tr>
+        <td style="font-size:15px;line-height:1.65;color:#3d4450;">
+            Giảng viên <strong style="color:#1e2024;" th:text="${instructorName}">Giảng viên</strong>
+            gửi thông báo trong khóa <strong style="color:#1e2024;" th:text="${courseTitle}">Khóa học</strong>.
+        </td>
+    </tr>
+    <tr>
+        <td style="padding-top:24px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                   style="background-color:#f3f6fa;border:1px solid #dbe3ee;border-radius:12px;">
+                <tr>
+                    <td style="padding:20px;">
+                        <div style="font-size:17px;line-height:1.4;font-weight:700;color:#1e2024;" th:text="${announcementTitle}">Tiêu đề</div>
+                        <div style="padding-top:12px;font-size:15px;line-height:1.65;color:#3d4450;white-space:pre-line;" th:text="${message}">Nội dung</div>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+    <th:block th:replace="~{fragments/layout :: button('Vào khóa học', ${actionUrl})}"></th:block>
+</th:block>
+</body>
+</html>

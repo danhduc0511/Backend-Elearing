@@ -44,4 +44,9 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             GROUP BY e.userId.id
             """)
     List<Object[]> countActiveGroupByUserIds(@Param("userIds") Collection<Long> userIds);
+
+    // Id học viên có ghi danh ở trạng thái cho trước của một khóa (người nhận thông báo khóa học)
+    @Query("SELECT e.userId.id FROM Enrollment e WHERE e.courseId.id = :courseId AND e.status = :status")
+    List<Long> findUserIdsByCourseAndStatus(@Param("courseId") Long courseId,
+                                            @Param("status") EnrollmentStatus status);
 }

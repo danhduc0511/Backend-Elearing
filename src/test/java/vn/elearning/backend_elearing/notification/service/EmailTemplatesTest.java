@@ -31,10 +31,11 @@ class EmailTemplatesTest {
     final Map<String, String> params = Map.of(
             COURSE_ID, "12", COURSE_SLUG, "lap-trinh-java-co-ban", COURSE_TITLE, "Lập trình Java cơ bản",
             INSTRUCTOR_NAME, "Trần Thị B", PRICE, "499000", OLD_ROLE, "STUDENT", NEW_ROLE, "TEACHER",
-            REASON, "Video bài 2 bị lỗi âm thanh.\nThiếu mô tả cho chương 3.");
+            REASON, "Video bài 2 bị lỗi âm thanh.\nThiếu mô tả cho chương 3.",
+            TITLE, "Lịch thi cuối khóa", CONTENT, "Thi vào thứ Bảy.\nMang <laptop> & sạc.");
 
     @ParameterizedTest
-    @EnumSource(value = NotificationType.class, names = {"COURSE_APPROVED", "COURSE_REJECTED", "COURSE_ENROLLED", "ROLE_CHANGED", "ACCOUNT_LOCKED"})
+    @EnumSource(value = NotificationType.class, names = {"COURSE_APPROVED", "COURSE_REJECTED", "COURSE_ENROLLED", "ROLE_CHANGED", "ACCOUNT_LOCKED", "COURSE_ANNOUNCEMENT"})
     void rendersWithoutLeftoverPlaceholders(NotificationType type) throws Exception {
         EmailContent c = composer.compose(new NotificationMessage(type, 7L, params, null), user).orElseThrow();
         Context ctx = new Context();
@@ -59,6 +60,13 @@ class EmailTemplatesTest {
         }
         if (type != NotificationType.ROLE_CHANGED && type != NotificationType.ACCOUNT_LOCKED) {
             assertThat(html).contains("Lập trình Java cơ bản");
+        }
+        if (type == NotificationType.COURSE_ANNOUNCEMENT) {
+            // Nội dung giảng viên nhập được escape, giữ xuống dòng bằng pre-line
+            assertThat(c.subject()).isEqualTo("[Lập trình Java cơ bản] Lịch thi cuối khóa");
+            assertThat(html).contains("Lịch thi cuối khóa").contains("Trần Thị B")
+                    .contains("Mang &lt;laptop&gt; &amp; sạc.").doesNotContain("<laptop>")
+                    .contains("white-space:pre-line");
         }
     }
 }

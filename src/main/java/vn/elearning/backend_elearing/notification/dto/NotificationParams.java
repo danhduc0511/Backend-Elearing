@@ -21,6 +21,9 @@ public final class NotificationParams {
     public static final String COMMENT_ID = "commentId";
     /** Đoạn đầu nội dung bình luận, tối đa 100 ký tự. */
     public static final String SNIPPET = "snippet";
+    /** Tiêu đề, nội dung thông báo giảng viên gửi (COURSE_ANNOUNCEMENT). */
+    public static final String TITLE = "title";
+    public static final String CONTENT = "content";
 
     private NotificationParams() {
     }

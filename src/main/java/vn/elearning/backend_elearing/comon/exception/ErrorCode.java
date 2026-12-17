@@ -31,6 +31,7 @@ public enum ErrorCode {
     ALREADY_ENROLLED(2006, "Bạn đã đăng ký khóa học này", HttpStatus.CONFLICT),
     COURSE_REVIEW_INVALID_STATUS(2007, "Chỉ gửi duyệt được khóa học ở trạng thái nháp hoặc đã ẩn", HttpStatus.CONFLICT),
     COURSE_REVIEW_NO_LESSON(2008, "Khóa học cần có ít nhất một bài học trước khi gửi duyệt", HttpStatus.BAD_REQUEST),
+    ANNOUNCEMENT_NO_RECIPIENTS(2009, "Khóa học chưa có học viên đang học", HttpStatus.CONFLICT),
 
     HASHTAG_ALREADY_EXISTS(3000, "Hashtag đã tồn tại", HttpStatus.CONFLICT),
     POST_NOT_FOUND(3001, "Không tìm thấy bài viết", HttpStatus.NOT_FOUND),

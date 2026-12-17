@@ -44,6 +44,10 @@ public class InAppNotificationComposer {
                             + " sang " + NotificationEmailComposer.roleLabel(m.param(NotificationParams.NEW_ROLE))
                             + ". Đăng nhập lại để dùng quyền mới.",
                     "/login");
+            case COURSE_ANNOUNCEMENT -> of(orDefault(m.param(NotificationParams.COURSE_TITLE), "Khóa học")
+                            + ": " + orDefault(m.param(NotificationParams.TITLE), "Thông báo mới"),
+                    orDefault(m.param(NotificationParams.CONTENT), ""),
+                    path("/learn/", courseId));
             case ACCOUNT_LOCKED -> Optional.empty();
         };
     }
