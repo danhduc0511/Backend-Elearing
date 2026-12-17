@@ -263,6 +263,14 @@ class CourseModuleApiTest {
     }
 
     @Test
+    void rejectsLessonCreateByTeacherWhoDoesNotOwnCourse() throws Exception {
+        course.setTeacher(User.builder().id(99L).build());
+        mvc.perform(authorized(post("/api/v1/lessons")).content(LESSON_BODY))
+                .andExpect(status().isForbidden());
+        verify(lessons, never()).save(any());
+    }
+
+    @Test
     void rejectsBlankVideoKeyWhenUpdatingLesson() throws Exception {
         mvc.perform(authorized(patch("/api/v1/lessons")).content("{\"lessonId\":21,\"videoKey\":\"   \"}"))
                 .andExpect(status().isBadRequest());

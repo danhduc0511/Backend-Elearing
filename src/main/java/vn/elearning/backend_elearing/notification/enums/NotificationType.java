@@ -10,7 +10,9 @@ public enum NotificationType {
     ACCOUNT_LOCKED(false, true),
     ROLE_CHANGED(true, true),
     /** Giảng viên gửi thông báo cho học viên đang học khóa. */
-    COURSE_ANNOUNCEMENT(true, true);
+    COURSE_ANNOUNCEMENT(true, true),
+    /** Khóa đã xuất bản có bài học mới; chỉ báo trên chuông. */
+    LESSON_ADDED(true, false);
 
     private final boolean inApp;
     private final boolean email;

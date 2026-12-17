@@ -40,11 +40,12 @@ public class LessonController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create a new lesson")
     public ApiResponse<CreateLessonResponse> createLesson(
-            @Valid @RequestBody CreateLessonRequest request) {
+            @Valid @RequestBody CreateLessonRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.<CreateLessonResponse>builder()
                 .code(HttpStatus.CREATED.value())
                 .message("Tạo bài học thành công")
-                .data(lessonService.createLesson(request))
+                .data(lessonService.createLesson(request, getUserId(jwt)))
                 .build();
     }
 

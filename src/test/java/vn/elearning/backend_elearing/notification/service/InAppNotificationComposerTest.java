@@ -86,4 +86,13 @@ class InAppNotificationComposerTest {
         assertThat(c.content()).isEqualTo("Thi thứ Bảy.\nMang laptop.");
         assertThat(c.link()).isEqualTo("/learn/30");
     }
+
+    @Test
+    void lessonAdded() {
+        InAppContent c = compose(NotificationType.LESSON_ADDED,
+                Map.of("courseId", "13", "courseTitle", "SQL", "lessonId", "77", "lessonName", "Chỉ mục & tối ưu"));
+        assertThat(c.title()).isEqualTo("Bài học mới");
+        assertThat(c.content()).isEqualTo("Khóa \"SQL\" vừa có bài \"Chỉ mục & tối ưu\".");
+        assertThat(c.link()).isEqualTo("/learn/13/77");
+    }
 }

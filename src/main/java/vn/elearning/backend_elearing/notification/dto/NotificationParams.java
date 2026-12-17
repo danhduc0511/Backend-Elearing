@@ -24,6 +24,8 @@ public final class NotificationParams {
     /** Tiêu đề, nội dung thông báo giảng viên gửi (COURSE_ANNOUNCEMENT). */
     public static final String TITLE = "title";
     public static final String CONTENT = "content";
+    /** Tên bài học vừa thêm (LESSON_ADDED). */
+    public static final String LESSON_NAME = "lessonName";
 
     private NotificationParams() {
     }

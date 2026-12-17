@@ -17,8 +17,17 @@ import vn.elearning.backend_elearing.course.entity.Lesson;
 import vn.elearning.backend_elearing.course.repository.ChapterRepository;
 import vn.elearning.backend_elearing.course.repository.LessonRepository;
 import vn.elearning.backend_elearing.course.service.LessonService;
+import vn.elearning.backend_elearing.course.entity.Course;
+import vn.elearning.backend_elearing.course.enums.CourseStaus;
+import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
+import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
+import vn.elearning.backend_elearing.notification.dto.NotificationParams;
+import vn.elearning.backend_elearing.notification.enums.NotificationType;
+import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 
 @RequiredArgsConstructor
@@ -27,11 +36,18 @@ public class LessonServiceImpl implements LessonService {
     private final LessonRepository lessonRepository;
     private final ChapterRepository chapterRepository;
     private final FileService fileService;
+    private final EnrollmentRepository enrollmentRepository;
+    private final NotificationPublisher notificationPublisher;
     @Override
     @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL}, allEntries = true)
-    public CreateLessonResponse createLesson(CreateLessonRequest request) {
+    @Transactional
+    public CreateLessonResponse createLesson(CreateLessonRequest request, Long userId) {
         Chapter chapter = chapterRepository.findById(request.chapterId())
                 .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
+        Course course = chapter.getCourse();
+        if (!course.getTeacher().getId().equals(userId)) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
         int order = (int)lessonRepository.countByChapterId(request.chapterId()) + 1;
         Lesson lesson = Lesson.builder()
                 .chapter(chapter)
@@ -46,6 +62,7 @@ public class LessonServiceImpl implements LessonService {
                 .chapter(chapter)
                 .build();
         Lesson savedLesson = lessonRepository.save(lesson);
+        notifyStudents(course, savedLesson);
         return toCreateLessonResponse(savedLesson);
     }
 
@@ -146,4 +163,23 @@ public class LessonServiceImpl implements LessonService {
     }
 
 
+
+    // Gửi sau commit qua NotificationPublisher; khóa chưa xuất bản thì chưa có ai cần báo
+    private void notifyStudents(Course course, Lesson lesson) {
+        if (course.getCourseStaus() != CourseStaus.PUBLISHED) {
+            return;
+        }
+        List<Long> studentIds = enrollmentRepository.findUserIdsByCourseAndStatus(course.getId(), EnrollmentStatus.ACTIVE);
+        if (studentIds.isEmpty()) {
+            return;
+        }
+        Map<String, String> params = new HashMap<>();
+        params.put(NotificationParams.COURSE_ID, String.valueOf(course.getId()));
+        params.put(NotificationParams.COURSE_TITLE, course.getTitle());
+        params.put(NotificationParams.LESSON_ID, String.valueOf(lesson.getId()));
+        params.put(NotificationParams.LESSON_NAME, lesson.getLessonName());
+        for (Long studentId : studentIds) {
+            notificationPublisher.publish(NotificationType.LESSON_ADDED, studentId, params);
+        }
+    }
 }

@@ -48,6 +48,9 @@ public class InAppNotificationComposer {
                             + ": " + orDefault(m.param(NotificationParams.TITLE), "Thông báo mới"),
                     orDefault(m.param(NotificationParams.CONTENT), ""),
                     path("/learn/", courseId));
+            case LESSON_ADDED -> of("Bài học mới",
+                    "Khóa " + course + " vừa có bài " + quoted(m.param(NotificationParams.LESSON_NAME)) + ".",
+                    lessonLink(m));
             case ACCOUNT_LOCKED -> Optional.empty();
         };
     }
@@ -64,6 +67,16 @@ public class InAppNotificationComposer {
             return "/learn/" + encode(courseId) + "/" + encode(lessonId);
         }
         return null;
+    }
+
+    // Thiếu lessonId thì mở trang học của khóa
+    private static String lessonLink(NotificationMessage m) {
+        String lessonId = m.param(NotificationParams.LESSON_ID);
+        String courseId = m.param(NotificationParams.COURSE_ID);
+        if (lessonId != null && courseId != null) {
+            return "/learn/" + encode(courseId) + "/" + encode(lessonId);
+        }
+        return path("/learn/", courseId);
     }
 
     private static Optional<InAppContent> of(String title, String content, String link) {
