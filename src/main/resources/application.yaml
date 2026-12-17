@@ -26,6 +26,8 @@ code-runner:
 
 # Thông báo trong app + email (package notification)
 notification:
+  # Tắt thì không tạo listener RabbitMQ (test không có RabbitMQ)
+  enabled: true
   mail-from: ${MAIL_FROM:EduZone <no-reply@eduzone.local>}
   # Gốc URL FE để dựng link trong email
   frontend-url: ${FRONTEND_URL:http://localhost:5173}

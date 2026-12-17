@@ -27,6 +27,23 @@ spring:
       timeout: 2s
       connect-timeout: 2s
 
+  # RabbitMQ (service rabbitmq trong docker-compose.yaml); tài khoản đọc từ .env
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME}
+    password: ${RABBITMQ_PASSWORD}
+    listener:
+      simple:
+        # Hết lượt thử lại thì bỏ (không đưa lại hàng đợi) -> sang dead-letter queue
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 4          # 1 lần đầu + 3 lần thử lại
+          initial-interval: 1s     # cách 1s, 2s, 4s
+          multiplier: 2
+          max-interval: 4s
+
   # Gửi email thông báo. Dev: Mailpit (docker-compose, xem mail ở http://localhost:8025)
   mail:
     host: ${MAIL_HOST:localhost}
@@ -34,6 +51,11 @@ spring:
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
     default-encoding: UTF-8
+    # Giới hạn thời gian chờ SMTP (ms): mail server treo thì báo lỗi để RabbitMQ thử lại, không giữ consumer mãi
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
 
   servlet:
     multipart:

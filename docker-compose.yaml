@@ -30,6 +30,33 @@ services:
       timeout: 3s
       retries: 5
 
+  # RabbitMQ: hàng đợi thông báo. Giao diện quản lý http://localhost:15672
+  rabbitmq:
+    image: rabbitmq:4.3.8-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Mailpit: hộp thư giả cho dev. SMTP localhost:1025, xem mail http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: elearning-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
 volumes:
   postgres_data:
+  rabbitmq_data:
 
