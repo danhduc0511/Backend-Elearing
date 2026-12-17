@@ -33,6 +33,8 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME}
     password: ${RABBITMQ_PASSWORD}
+    # RabbitMQ sập thì báo lỗi sau 2s, không giữ request nghiệp vụ lâu
+    connection-timeout: 2s
     listener:
       simple:
         # Hết lượt thử lại thì bỏ (không đưa lại hàng đợi) -> sang dead-letter queue

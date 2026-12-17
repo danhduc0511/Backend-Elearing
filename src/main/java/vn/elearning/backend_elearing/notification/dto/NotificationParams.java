@@ -12,6 +12,15 @@ public final class NotificationParams {
     /** Tên enum UserRole. */
     public static final String OLD_ROLE = "oldRole";
     public static final String NEW_ROLE = "newRole";
+    /** Tên học viên vừa đăng ký (NEW_STUDENT). */
+    public static final String STUDENT_NAME = "studentName";
+    /** Tên người vừa bình luận (COMMENT_REPLY). */
+    public static final String ACTOR_NAME = "actorName";
+    public static final String POST_ID = "postId";
+    public static final String LESSON_ID = "lessonId";
+    public static final String COMMENT_ID = "commentId";
+    /** Đoạn đầu nội dung bình luận, tối đa 100 ký tự. */
+    public static final String SNIPPET = "snippet";
 
     private NotificationParams() {
     }

@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.admin.service.impl;
 
+import java.util.Map;
+import vn.elearning.backend_elearing.notification.enums.NotificationType;
+import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 import vn.elearning.backend_elearing.audit.enums.AuditAction;
 import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
 import vn.elearning.backend_elearing.audit.service.AuditLogService;
@@ -52,6 +55,7 @@ class AdminCourseReviewServiceImplTest {
     private UserRepository userRepository;
     private AdminCourseReviewServiceImpl service;
     private AuditLogService auditLogService;
+    private NotificationPublisher notificationPublisher;
     private User admin;
     private User teacher;
     private Category category;
@@ -63,8 +67,9 @@ class AdminCourseReviewServiceImplTest {
         lessonRepository = mock(LessonRepository.class);
         userRepository = mock(UserRepository.class);
         auditLogService = mock(AuditLogService.class);
+        notificationPublisher = mock(NotificationPublisher.class);
         service = new AdminCourseReviewServiceImpl(courseRepository, reviewRepository, lessonRepository, userRepository,
-                auditLogService);
+                auditLogService, notificationPublisher);
 
         admin = new User();
         admin.setId(ADMIN_ID);
@@ -261,5 +266,36 @@ class AdminCourseReviewServiceImplTest {
                 .isInstanceOf(AppException.class)
                 .extracting(e -> ((AppException) e).getErrorCode())
                 .isEqualTo(expected);
+    }
+
+    // ---------- thông báo ----------
+
+    @Test
+    void approve_notifiesTeacher() {
+        lockedCourse(CourseStaus.PENDING);
+
+        service.approve(ADMIN_ID, COURSE_ID);
+
+        verify(notificationPublisher).publish(NotificationType.COURSE_APPROVED, 5L, Map.of(
+                "courseId", String.valueOf(COURSE_ID), "courseSlug", "khoa-" + COURSE_ID,
+                "courseTitle", "Khoa " + COURSE_ID));
+    }
+
+    @Test
+    void reject_notifiesTeacherWithReason() {
+        lockedCourse(CourseStaus.PENDING);
+
+        service.reject(ADMIN_ID, COURSE_ID, "  Thiếu mô tả  ");
+
+        verify(notificationPublisher).publish(eq(NotificationType.COURSE_REJECTED), eq(5L),
+                org.mockito.ArgumentMatchers.argThat(p -> "Thiếu mô tả".equals(p.get("reason"))));
+    }
+
+    @Test
+    void nonPending_doesNotNotify() {
+        lockedCourse(CourseStaus.DRAFT);
+
+        assertThatThrownBy(() -> service.approve(ADMIN_ID, COURSE_ID));
+        verifyNoInteractions(notificationPublisher);
     }
 }

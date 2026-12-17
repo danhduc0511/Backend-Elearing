@@ -16,8 +16,13 @@ import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
 import vn.elearning.backend_elearing.course.service.EnrollService;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
+import vn.elearning.backend_elearing.notification.dto.NotificationParams;
+import vn.elearning.backend_elearing.notification.enums.NotificationType;
+import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 
 @Service
@@ -26,6 +31,7 @@ public class EnrollServiceImpl implements EnrollService {
     private final EnrollmentRepository enrollmentRepository;
     private final UserRepository userRepository;
     private final CourseRepository courseRepository;
+    private final NotificationPublisher notificationPublisher;
 
     @Override
     @Transactional
@@ -57,8 +63,26 @@ public class EnrollServiceImpl implements EnrollService {
                 .build();
         Enrollment savedEnrollment = enrollmentRepository.save(enrollment);
 
-        //6.Chuyển sang DTO
+        //6.Báo học viên và giảng viên (gửi sau khi commit)
+        notifyEnrolled(user, course);
+
+        //7.Chuyển sang DTO
         return toEnrollmentResponse(savedEnrollment);
+    }
+
+    private void notifyEnrolled(User student, Course course) {
+        User teacher = course.getTeacher();
+        Map<String, String> params = new HashMap<>();
+        params.put(NotificationParams.COURSE_ID, String.valueOf(course.getId()));
+        params.put(NotificationParams.COURSE_SLUG, course.getSlug());
+        params.put(NotificationParams.COURSE_TITLE, course.getTitle());
+        params.put(NotificationParams.INSTRUCTOR_NAME, teacher == null ? null : teacher.getFullName());
+        params.put(NotificationParams.PRICE, course.getPrice() == null ? null : course.getPrice().toPlainString());
+        params.put(NotificationParams.STUDENT_NAME, student.getFullName());
+        notificationPublisher.publish(NotificationType.COURSE_ENROLLED, student.getId(), params);
+        if (teacher != null && !teacher.getId().equals(student.getId())) {
+            notificationPublisher.publish(NotificationType.NEW_STUDENT, teacher.getId(), params);
+        }
     }
 
     @Override

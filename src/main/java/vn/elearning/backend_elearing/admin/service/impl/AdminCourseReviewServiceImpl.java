@@ -26,8 +26,12 @@ import vn.elearning.backend_elearing.course.repository.CourseReviewRepository;
 import vn.elearning.backend_elearing.course.repository.LessonRepository;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
+import vn.elearning.backend_elearing.notification.dto.NotificationParams;
+import vn.elearning.backend_elearing.notification.enums.NotificationType;
+import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -43,6 +47,7 @@ public class AdminCourseReviewServiceImpl implements AdminCourseReviewService {
     private final LessonRepository lessonRepository;
     private final UserRepository userRepository;
     private final AuditLogService auditLogService;
+    private final NotificationPublisher notificationPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -135,6 +140,18 @@ public class AdminCourseReviewServiceImpl implements AdminCourseReviewService {
                 action == ReviewAction.APPROVE ? AuditAction.COURSE_APPROVED : AuditAction.COURSE_REJECTED,
                 AuditTargetType.COURSE, courseId,
                 reason == null ? course.getTitle() : course.getTitle() + " | Lý do: " + reason);
+
+        // Báo giảng viên (gửi sau khi commit)
+        Map<String, String> params = new HashMap<>();
+        params.put(NotificationParams.COURSE_ID, String.valueOf(course.getId()));
+        params.put(NotificationParams.COURSE_SLUG, course.getSlug());
+        params.put(NotificationParams.COURSE_TITLE, course.getTitle());
+        if (reason != null) {
+            params.put(NotificationParams.REASON, reason);
+        }
+        notificationPublisher.publish(
+                action == ReviewAction.APPROVE ? NotificationType.COURSE_APPROVED : NotificationType.COURSE_REJECTED,
+                course.getTeacher().getId(), params);
         return CourseReviewResponse.from(review);
     }
 

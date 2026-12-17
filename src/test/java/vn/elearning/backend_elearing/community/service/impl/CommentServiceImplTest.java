@@ -1,5 +1,6 @@
 package vn.elearning.backend_elearing.community.service.impl;
 
+import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.elearning.backend_elearing.community.dto.response.CommentResponse;
@@ -38,7 +39,7 @@ class CommentServiceImplTest {
     void setUp() {
         commentRepository = mock(CommentRepository.class);
         service = new CommentServiceImpl(commentRepository, mock(UserRepository.class),
-                mock(PostRepository.class), mock(LessonRepository.class));
+                mock(PostRepository.class), mock(LessonRepository.class), mock(NotificationPublisher.class));
     }
 
     @Test

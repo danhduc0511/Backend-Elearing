@@ -1,5 +1,8 @@
 package vn.elearning.backend_elearing.admin.service.impl;
 
+import java.util.Map;
+import vn.elearning.backend_elearing.notification.enums.NotificationType;
+import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 import vn.elearning.backend_elearing.audit.enums.AuditAction;
 import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
 import vn.elearning.backend_elearing.audit.service.AuditLogService;
@@ -48,6 +51,7 @@ class AdminUserServiceImplTest {
     private CourseRepository courseRepository;
     private UserAccessChecker userAccessChecker;
     private AuditLogService auditLogService;
+    private NotificationPublisher notificationPublisher;
     private AdminUserServiceImpl service;
 
     @BeforeEach
@@ -58,8 +62,9 @@ class AdminUserServiceImplTest {
         courseRepository = mock(CourseRepository.class);
         userAccessChecker = mock(UserAccessChecker.class);
         auditLogService = mock(AuditLogService.class);
+        notificationPublisher = mock(NotificationPublisher.class);
         service = new AdminUserServiceImpl(userRepository, tokenRepository, enrollmentRepository, courseRepository,
-                userAccessChecker, auditLogService);
+                userAccessChecker, auditLogService, notificationPublisher);
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -245,5 +250,36 @@ class AdminUserServiceImplTest {
         service.updateRole(ADMIN_ID, 30L, UserRole.ADMIN);
 
         verify(userRepository, never()).save(any());
+    }
+
+    // ---------- thông báo ----------
+
+    @Test
+    void updateStatus_lockNotifiesUser() {
+        when(userRepository.findById(10L)).thenReturn(Optional.of(user(10L, UserRole.STUDENT, UserStatus.ACTIVE)));
+
+        service.updateStatus(ADMIN_ID, 10L, UserStatus.INACTIVE);
+
+        verify(notificationPublisher).publish(NotificationType.ACCOUNT_LOCKED, 10L, Map.of());
+    }
+
+    @Test
+    void updateStatus_unlockOrSameStatusDoesNotNotify() {
+        when(userRepository.findById(10L)).thenReturn(Optional.of(user(10L, UserRole.STUDENT, UserStatus.INACTIVE)));
+        service.updateStatus(ADMIN_ID, 10L, UserStatus.ACTIVE);
+        when(userRepository.findById(11L)).thenReturn(Optional.of(user(11L, UserRole.STUDENT, UserStatus.INACTIVE)));
+        service.updateStatus(ADMIN_ID, 11L, UserStatus.INACTIVE);
+
+        verifyNoInteractions(notificationPublisher);
+    }
+
+    @Test
+    void updateRole_notifiesOldAndNewRole() {
+        when(userRepository.findById(10L)).thenReturn(Optional.of(user(10L, UserRole.STUDENT, UserStatus.ACTIVE)));
+
+        service.updateRole(ADMIN_ID, 10L, UserRole.TEACHER);
+
+        verify(notificationPublisher).publish(NotificationType.ROLE_CHANGED, 10L,
+                Map.of("oldRole", "STUDENT", "newRole", "TEACHER"));
     }
 }

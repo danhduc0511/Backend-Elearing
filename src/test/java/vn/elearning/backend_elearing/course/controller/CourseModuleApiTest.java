@@ -38,6 +38,8 @@ import vn.elearning.backend_elearing.user.enums.UserRole;
 import vn.elearning.backend_elearing.user.enums.UserStatus;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
+import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
+
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -86,7 +88,7 @@ class CourseModuleApiTest {
                 LessonController.class, CategoryController.class, EnrollmentController.class,
                 LessonProgressController.class, CourseServiceImpl.class, ChapterServiceImpl.class,
                 LessonServiceImpl.class, CategoryServiceImpl.class, EnrollServiceImpl.class,
-                LessonProgressServiceImpl.class);
+                LessonProgressServiceImpl.class, NotificationPublisher.class);
         context.refresh();
         mvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();

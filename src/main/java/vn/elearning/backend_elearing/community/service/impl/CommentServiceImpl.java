@@ -18,6 +18,9 @@ import vn.elearning.backend_elearing.course.entity.Lesson;
 import vn.elearning.backend_elearing.course.repository.LessonRepository;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
+import vn.elearning.backend_elearing.notification.dto.NotificationParams;
+import vn.elearning.backend_elearing.notification.enums.NotificationType;
+import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,6 +37,7 @@ public class CommentServiceImpl implements CommentService {
     private final UserRepository userRepository;
     private final PostRepository postRepository;
     private final LessonRepository lessonRepository;
+    private final NotificationPublisher notificationPublisher;
 
     @Transactional
     public CommentResponse createComment(CreateCommentRequest request,Long userId) {
@@ -76,8 +80,36 @@ public class CommentServiceImpl implements CommentService {
             comment.setParent(parentComment);
         }
         Comment savedComment = commentRepository.save(comment);
+        notifyReply(savedComment, user);
         return toCommentResponse(savedComment);
     }
+    // Trả lời bình luận → báo chủ bình luận cha; bình luận gốc trong bài viết → báo chủ bài viết.
+    // Bình luận gốc trong bài học, hoặc người nhận là chính mình: không báo.
+    private void notifyReply(Comment comment, User actor) {
+        User recipient = comment.getParent() != null ? comment.getParent().getUser()
+                : comment.getPost() != null ? comment.getPost().getUser() : null;
+        if (recipient == null || recipient.getId() == null || recipient.getId().equals(actor.getId())) {
+            return;
+        }
+        Map<String, String> params = new HashMap<>();
+        params.put(NotificationParams.ACTOR_NAME, actor.getFullName());
+        params.put(NotificationParams.COMMENT_ID, comment.getId() == null ? null : String.valueOf(comment.getId()));
+        if (comment.getPost() != null) {
+            params.put(NotificationParams.POST_ID, String.valueOf(comment.getPost().getId()));
+        }
+        if (comment.getLesson() != null) {
+            params.put(NotificationParams.LESSON_ID, String.valueOf(comment.getLesson().getId()));
+        }
+        params.put(NotificationParams.SNIPPET, snippet(comment.getContent()));
+        notificationPublisher.publish(NotificationType.COMMENT_REPLY, recipient.getId(), params);
+    }
+
+    private static String snippet(String content) {
+        if (content == null) return null;
+        String s = content.strip().replaceAll("\\s+", " ");
+        return s.length() <= 100 ? s : s.substring(0, 99) + "…";
+    }
+
     //Lay comment theo : postId, lessonId, commentId
     @Transactional(readOnly = true)
     public List<CommentResponse> getCommentsByParentId(Long id) {

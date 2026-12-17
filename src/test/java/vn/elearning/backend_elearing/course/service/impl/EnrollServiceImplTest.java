@@ -1,5 +1,7 @@
 package vn.elearning.backend_elearing.course.service.impl;
 
+import static org.mockito.ArgumentMatchers.eq;
+import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,6 +39,8 @@ class EnrollServiceImplTest {
     private UserRepository userRepository;
     @Mock
     private CourseRepository courseRepository;
+    @Mock
+    private NotificationPublisher notificationPublisher;
     @InjectMocks
     private EnrollServiceImpl service;
 
@@ -122,5 +126,46 @@ class EnrollServiceImplTest {
     private void assertError(ErrorCode expected) {
         AppException exception = assertThrows(AppException.class, () -> service.enrollCourse(7L, request));
         assertEquals(expected, exception.getErrorCode());
+    }
+
+    // ---------- thông báo ----------
+
+    @Test
+    void notifiesStudentAndTeacherAfterEnroll() {
+        User teacher = User.builder().id(20L).fullName("Giang Vien").build();
+        course.setTeacher(teacher);
+        user.setFullName("Hoc Vien");
+        givenUserAndCourse();
+        when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.enrollCourse(7L, request);
+
+        java.util.Map<String, String> params = java.util.Map.of(
+                "courseId", "3", "courseSlug", "java-basic", "courseTitle", "Java",
+                "instructorName", "Giang Vien", "price", "199000.00", "studentName", "Hoc Vien");
+        verify(notificationPublisher).publish(vn.elearning.backend_elearing.notification.enums.NotificationType.COURSE_ENROLLED, 7L, params);
+        verify(notificationPublisher).publish(vn.elearning.backend_elearing.notification.enums.NotificationType.NEW_STUDENT, 20L, params);
+    }
+
+    @Test
+    void teacherEnrollingOwnCourseGetsNoNewStudentNotice() {
+        course.setTeacher(user);
+        givenUserAndCourse();
+        when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.enrollCourse(7L, request);
+
+        verify(notificationPublisher).publish(eq(vn.elearning.backend_elearing.notification.enums.NotificationType.COURSE_ENROLLED), eq(7L), any());
+        verify(notificationPublisher, never()).publish(eq(vn.elearning.backend_elearing.notification.enums.NotificationType.NEW_STUDENT), any(), any());
+    }
+
+    @Test
+    void failedEnrollDoesNotNotify() {
+        course.setCourseStaus(CourseStaus.DRAFT);
+        givenUserAndCourse();
+
+        assertThrows(AppException.class, () -> service.enrollCourse(7L, request));
+
+        verifyNoInteractions(notificationPublisher);
     }
 }

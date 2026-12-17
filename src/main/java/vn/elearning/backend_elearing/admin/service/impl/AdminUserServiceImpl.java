@@ -23,6 +23,9 @@ import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.enums.UserRole;
 import vn.elearning.backend_elearing.user.enums.UserStatus;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
+import vn.elearning.backend_elearing.notification.dto.NotificationParams;
+import vn.elearning.backend_elearing.notification.enums.NotificationType;
+import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 
 import java.util.Collection;
 import java.util.List;
@@ -45,6 +48,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     private final CourseRepository courseRepository;
     private final UserAccessChecker userAccessChecker;
     private final AuditLogService auditLogService;
+    private final NotificationPublisher notificationPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -95,6 +99,9 @@ public class AdminUserServiceImpl implements AdminUserService {
             userAccessChecker.evict(userId);
             auditLogService.record(status == UserStatus.INACTIVE ? AuditAction.USER_LOCKED : AuditAction.USER_UNLOCKED,
                     AuditTargetType.USER, userId, user.getEmail());
+            if (status == UserStatus.INACTIVE) {
+                notificationPublisher.publish(NotificationType.ACCOUNT_LOCKED, userId, Map.of());
+            }
         }
         return toResponse(user, countCourses(user));
     }
@@ -109,13 +116,17 @@ public class AdminUserServiceImpl implements AdminUserService {
             if (user.getRole() == UserRole.TEACHER && countCourses(user) > 0) {
                 throw new AppException(ErrorCode.ADMIN_TEACHER_HAS_COURSES);
             }
-            String change = user.getRole() + " -> " + role;
+            UserRole oldRole = user.getRole();
+            String change = oldRole + " -> " + role;
             user.setRole(role);
             userRepository.save(user);
             // Token mang vai trò cũ bị từ chối; FE tự refresh để nhận vai trò mới
             userAccessChecker.evict(userId);
             auditLogService.record(AuditAction.USER_ROLE_CHANGED, AuditTargetType.USER, userId,
                     user.getEmail() + ": " + change);
+            notificationPublisher.publish(NotificationType.ROLE_CHANGED, userId, Map.of(
+                    NotificationParams.OLD_ROLE, String.valueOf(oldRole),
+                    NotificationParams.NEW_ROLE, role.name()));
         }
         return toResponse(user, countCourses(user));
     }
