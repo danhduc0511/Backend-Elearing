@@ -55,6 +55,10 @@ spring:
     default-encoding: UTF-8
     # Giới hạn thời gian chờ SMTP (ms): mail server treo thì báo lỗi để RabbitMQ thử lại, không giữ consumer mãi
     properties:
+      # Gmail: MAIL_SMTP_AUTH=true, MAIL_SMTP_STARTTLS=true (khai báo trong .env); Mailpit để false
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:false}
+      mail.smtp.starttls.required: ${MAIL_SMTP_STARTTLS:false}
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
