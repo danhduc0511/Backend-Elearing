@@ -90,6 +90,8 @@ public enum ErrorCode {
     ADMIN_TEACHER_HAS_COURSES(9001, "Giảng viên đang phụ trách khóa học, không thể đổi sang vai trò khác", HttpStatus.CONFLICT),
     ADMIN_COURSE_NOT_PENDING(9002, "Khóa học không ở trạng thái chờ duyệt", HttpStatus.CONFLICT),
     ADMIN_CATEGORY_IN_USE(9003, "Danh mục đang có khóa học hoặc bài viết, không thể xóa", HttpStatus.CONFLICT),
+
+    NOTIFICATION_NOT_FOUND(9500, "Không tìm thấy thông báo", HttpStatus.NOT_FOUND),
     ;
     private final int code;
     private final String message;
