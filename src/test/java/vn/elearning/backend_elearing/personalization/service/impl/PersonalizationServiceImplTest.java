@@ -4,7 +4,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
-import vn.elearning.backend_elearing.course.entity.Category;
 import vn.elearning.backend_elearing.course.entity.Chapter;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.entity.Enrollment;
@@ -86,9 +85,8 @@ class PersonalizationServiceImplTest {
     private PersonalizationServiceImpl service;
 
     // Khóa 1: chương 100 có bài 11 → 12 → 13; bài tập 201 thuộc bài 11
-    private final Category category = Category.builder().id(10L).title("CSDL").build();
     private final Course course = Course.builder().id(1L).title("Khóa SQL")
-            .courseLevel(CourseLevel.INTERMEDIATE).category(category).build();
+            .courseLevel(CourseLevel.INTERMEDIATE).build();
     private final Chapter chapter = Chapter.builder().id(100L).chapterName("Chương 1").course(course).build();
     private final Lesson lesson11 = lesson(11L, "Truy vấn");
     private final Lesson lesson12 = lesson(12L, "Chỉ mục");
@@ -282,10 +280,10 @@ class PersonalizationServiceImplTest {
     }
 
     @Test
-    void overview_appliesProfileBonusesAndCapsWeeklyPercent() {
+    void overview_appliesLevelBonusAndCapsWeeklyPercent() {
         LearningProfile profile = LearningProfile.builder()
                 .targetLevel(CourseLevel.INTERMEDIATE).weeklyLessonGoal(2)
-                .categories(new HashSet<>(Set.of(category))).build();
+                .focusCourses(new HashSet<>(Set.of(course))).build();
         when(profileRepository.findByUser_Id(USER_ID)).thenReturn(Optional.of(profile));
         when(progressRepository.countByUser_IdAndIsCompletedTrueAndUpdatedAtGreaterThanEqual(USER_ID, MONDAY))
                 .thenReturn(3L);
@@ -302,9 +300,39 @@ class PersonalizationServiceImplTest {
         assertThat(response.weeklyGoal().percent()).isEqualTo(100);
         assertThat(response.nextSteps()).extracting(NextStep::type)
                 .containsExactly(NextStepType.REVIEW, NextStepType.NEXT_LESSON);
-        // +10 danh mục quan tâm, +5 đúng trình độ
-        assertThat(response.nextSteps()).extracting(NextStep::priority).containsExactly(115, 75);
+        // +5 đúng trình độ
+        assertThat(response.nextSteps()).extracting(NextStep::priority).containsExactly(105, 65);
         assertThat(response.weakTopics()).hasSize(1);
+    }
+
+    @Test
+    void overview_focusOnOtherCourse_hidesStepsAndTopicsOfThisCourse() {
+        // Đang học cả khóa SQL (1) và Java (2), chỉ tập trung Java
+        Course java = Course.builder().id(2L).title("Khóa Java").courseLevel(CourseLevel.BEGINNER).build();
+        when(enrollmentRepository.findWithCourseByUser(USER_ID, EnrollmentStatus.ACTIVE)).thenReturn(List.of(
+                Enrollment.builder().courseId(course).build(), Enrollment.builder().courseId(java).build()));
+        when(profileRepository.findByUser_Id(USER_ID)).thenReturn(Optional.of(LearningProfile.builder()
+                .focusCourses(new HashSet<>(Set.of(java))).build()));
+        givenProgress(progress(lesson11, true, T1));
+        givenSubmissions(submission(T1, score(1L, "0", "2"), score(2L, "1", "2")));
+
+        OverviewResponse response = service.getOverview(USER_ID);
+
+        assertThat(response.nextSteps()).extracting(NextStep::courseId).doesNotContain(1L);
+        assertThat(response.weakTopics()).isEmpty();
+        assertThat(service.getWeakTopics(USER_ID, null).topics()).isEmpty();
+    }
+
+    @Test
+    void overview_focusCourseNoLongerEnrolled_fallsBackToAllCourses() {
+        Course dropped = Course.builder().id(9L).title("Đã hủy").build();
+        when(profileRepository.findByUser_Id(USER_ID)).thenReturn(Optional.of(LearningProfile.builder()
+                .focusCourses(new HashSet<>(Set.of(dropped))).build()));
+        givenSubmissions();
+
+        OverviewResponse response = service.getOverview(USER_ID);
+
+        assertThat(response.nextSteps()).extracting(NextStep::courseId).contains(1L);
     }
 
     @Test

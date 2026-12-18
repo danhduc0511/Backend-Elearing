@@ -25,7 +25,7 @@ import vn.elearning.backend_elearing.course.enums.CourseLevel;
 import vn.elearning.backend_elearing.personalization.dto.request.UpdateLearningProfileRequest;
 import vn.elearning.backend_elearing.personalization.dto.response.AdviceResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.LearningProfileResponse;
-import vn.elearning.backend_elearing.personalization.dto.response.LearningProfileResponse.CategoryItem;
+import vn.elearning.backend_elearing.personalization.dto.response.LearningProfileResponse.CourseItem;
 import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse;
 import vn.elearning.backend_elearing.personalization.dto.response.OverviewResponse.WeeklyGoal;
 import vn.elearning.backend_elearing.personalization.dto.response.RoadmapResponse;
@@ -102,15 +102,15 @@ class PersonalizationControllerTest {
         UpdateLearningProfileRequest request = new UpdateLearningProfileRequest(
                 CourseLevel.INTERMEDIATE, 4, Set.of(2L));
         when(profileService.updateProfile(42L, request)).thenReturn(new LearningProfileResponse(
-                CourseLevel.INTERMEDIATE, 4, List.of(new CategoryItem(2L, "CSDL")), false));
+                CourseLevel.INTERMEDIATE, 4, List.of(new CourseItem(2L, "CSDL")), false));
 
         mockMvc.perform(put(BASE + "/profile")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"targetLevel":"INTERMEDIATE","weeklyLessonGoal":4,"categoryIds":[2]}
+                                {"targetLevel":"INTERMEDIATE","weeklyLessonGoal":4,"courseIds":[2]}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.categories[0].title").value("CSDL"));
+                .andExpect(jsonPath("$.data.courses[0].title").value("CSDL"));
 
         verify(profileService).updateProfile(42L, request);
     }
@@ -118,11 +118,11 @@ class PersonalizationControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "{}",
-            "{\"targetLevel\":\"BEGINNER\",\"weeklyLessonGoal\":0,\"categoryIds\":[]}",
-            "{\"targetLevel\":\"BEGINNER\",\"weeklyLessonGoal\":51,\"categoryIds\":[]}",
+            "{\"targetLevel\":\"BEGINNER\",\"weeklyLessonGoal\":0,\"courseIds\":[]}",
+            "{\"targetLevel\":\"BEGINNER\",\"weeklyLessonGoal\":51,\"courseIds\":[]}",
             "{\"targetLevel\":\"BEGINNER\",\"weeklyLessonGoal\":5}",
-            "{\"targetLevel\":\"BEGINNER\",\"weeklyLessonGoal\":5,\"categoryIds\":[-1]}",
-            "{\"targetLevel\":\"EXPERT\",\"weeklyLessonGoal\":5,\"categoryIds\":[]}"
+            "{\"targetLevel\":\"BEGINNER\",\"weeklyLessonGoal\":5,\"courseIds\":[-1]}",
+            "{\"targetLevel\":\"EXPERT\",\"weeklyLessonGoal\":5,\"courseIds\":[]}"
     })
     void rejectsInvalidProfile(String body) throws Exception {
         mockMvc.perform(put(BASE + "/profile").contentType(MediaType.APPLICATION_JSON).content(body))
@@ -132,13 +132,13 @@ class PersonalizationControllerTest {
     }
 
     @Test
-    void propagatesInvalidCategoryError() throws Exception {
+    void propagatesInvalidCourseError() throws Exception {
         when(profileService.updateProfile(eq(42L), any()))
-                .thenThrow(new AppException(ErrorCode.PROFILE_CATEGORY_INVALID));
+                .thenThrow(new AppException(ErrorCode.PROFILE_COURSE_INVALID));
 
         mockMvc.perform(put(BASE + "/profile")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"targetLevel\":\"BEGINNER\",\"weeklyLessonGoal\":5,\"categoryIds\":[99]}"))
+                        .content("{\"targetLevel\":\"BEGINNER\",\"weeklyLessonGoal\":5,\"courseIds\":[99]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(8000));
     }

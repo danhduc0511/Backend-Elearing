@@ -10,10 +10,10 @@ import java.util.List;
 public record LearningProfileResponse(
         CourseLevel targetLevel,
         Integer weeklyLessonGoal,
-        List<CategoryItem> categories,
+        List<CourseItem> courses,
         boolean isDefault
 ) {
 
-    public record CategoryItem(Long id, String title) {
+    public record CourseItem(Long id, String title) {
     }
 }

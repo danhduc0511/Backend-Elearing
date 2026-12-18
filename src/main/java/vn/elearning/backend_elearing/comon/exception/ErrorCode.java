@@ -69,7 +69,7 @@ public enum ErrorCode {
     LESSON_DOCUMENT_NOT_FOUND(7000, "Không tìm thấy tài liệu", HttpStatus.NOT_FOUND),
     LESSON_DOCUMENT_ACCESS_DENIED(7001, "Bạn cần đăng ký khóa học để xem tài liệu này", HttpStatus.FORBIDDEN),
 
-    PROFILE_CATEGORY_INVALID(8000, "Danh mục quan tâm không tồn tại hoặc không phải danh mục khóa học", HttpStatus.BAD_REQUEST),
+    PROFILE_COURSE_INVALID(8000, "Chỉ chọn được khóa bạn đang học", HttpStatus.BAD_REQUEST),
     PERSONALIZATION_NOT_ENROLLED(8001, "Bạn chưa đăng ký khóa học này", HttpStatus.FORBIDDEN),
     ADVICE_AI_UNAVAILABLE(8002, "AI tạm thời không tạo được lời khuyên, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
 

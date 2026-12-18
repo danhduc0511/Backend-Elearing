@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
-import vn.elearning.backend_elearing.course.entity.Category;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.entity.Enrollment;
 import vn.elearning.backend_elearing.course.entity.Lesson;
@@ -97,7 +96,10 @@ public class PersonalizationServiceImpl implements PersonalizationService {
     @Override
     @Transactional(readOnly = true)
     public WeakTopicsResponse getWeakTopics(Long userId, Long courseId) {
-        MasteryReport report = masteryReport(userId, courseId);
+        // Không chỉ định khóa thì chỉ tính các khóa học viên đang tập trung
+        MasteryReport report = courseId == null
+                ? masteryReport(userId, courseIdsOfCourses(focusCourses(userId, profileOf(userId))))
+                : masteryReport(userId, courseId);
         return new WeakTopicsResponse(report.topics(), report.lessons());
     }
 
@@ -206,10 +208,11 @@ public class PersonalizationServiceImpl implements PersonalizationService {
     @Override
     @Transactional(readOnly = true)
     public OverviewResponse getOverview(Long userId) {
-        LearningProfile profile = learningProfileRepository.findByUser_Id(userId).orElse(null);
-        MasteryReport report = masteryReport(userId, null);
+        LearningProfile profile = profileOf(userId);
+        List<Course> courses = focusCourses(userId, profile);
+        MasteryReport report = masteryReport(userId, courseIdsOfCourses(courses));
 
-        List<CourseInfo> infos = courseInfos(activeCourses(userId));
+        List<CourseInfo> infos = courseInfos(courses);
         Map<Long, Progress> progress = progressOf(userId, courseIdsOf(infos));
         List<NextStep> steps = nextSteps(userId, infos, progress, report, preferences(profile));
 
@@ -224,11 +227,11 @@ public class PersonalizationServiceImpl implements PersonalizationService {
     @Override
     @Transactional(readOnly = true)
     public LearningSnapshot getLearningSnapshot(Long userId, Long courseId) {
+        LearningProfile profile = profileOf(userId);
         List<Course> courses = courseId == null
-                ? activeCourses(userId)
+                ? focusCourses(userId, profile)
                 : List.of(requireEnrolledCourse(userId, courseId));
-        LearningProfile profile = learningProfileRepository.findByUser_Id(userId).orElse(null);
-        MasteryReport report = masteryReport(userId, courseId);
+        MasteryReport report = masteryReport(userId, courseIdsOfCourses(courses));
 
         List<CourseInfo> infos = courseInfos(courses);
         Map<Long, Progress> progress = progressOf(userId, courseIdsOf(infos));
@@ -264,6 +267,25 @@ public class PersonalizationServiceImpl implements PersonalizationService {
             throw new AppException(ErrorCode.PERSONALIZATION_NOT_ENROLLED);
         }
         return course;
+    }
+
+    private LearningProfile profileOf(Long userId) {
+        return learningProfileRepository.findByUser_Id(userId).orElse(null);
+    }
+
+    // Khóa đang học mà học viên chọn tập trung; chưa chọn hoặc không còn khóa nào hợp lệ thì mọi khóa đang học
+    private List<Course> focusCourses(Long userId, LearningProfile profile) {
+        List<Course> active = activeCourses(userId);
+        if (profile == null || profile.getFocusCourses().isEmpty()) {
+            return active;
+        }
+        Set<Long> focusIds = profile.getFocusCourses().stream().map(Course::getId).collect(Collectors.toSet());
+        List<Course> focused = active.stream().filter(c -> focusIds.contains(c.getId())).toList();
+        return focused.isEmpty() ? active : focused;
+    }
+
+    private static Set<Long> courseIdsOfCourses(List<Course> courses) {
+        return courses.stream().map(Course::getId).collect(Collectors.toSet());
     }
 
     private List<Course> activeCourses(Long userId) {
@@ -346,13 +368,7 @@ public class PersonalizationServiceImpl implements PersonalizationService {
     }
 
     private static Preferences preferences(LearningProfile profile) {
-        if (profile == null) {
-            return new Preferences(Set.of(), LearningProfile.DEFAULT_LEVEL);
-        }
-        Set<Long> categoryIds = profile.getCategories().stream()
-                .map(Category::getId)
-                .collect(Collectors.toSet());
-        return new Preferences(categoryIds, profile.getTargetLevel());
+        return new Preferences(profile == null ? LearningProfile.DEFAULT_LEVEL : profile.getTargetLevel());
     }
 
     private static CourseInfo courseInfo(Course course, List<Lesson> orderedLessons) {
@@ -360,8 +376,7 @@ public class PersonalizationServiceImpl implements PersonalizationService {
                 .map(l -> new LessonInfo(l.getId(), l.getLessonName(),
                         l.getChapter().getId(), l.getChapter().getChapterName()))
                 .toList();
-        Long categoryId = course.getCategory() == null ? null : course.getCategory().getId();
-        return new CourseInfo(course.getId(), course.getTitle(), categoryId, course.getCourseLevel(), lessons);
+        return new CourseInfo(course.getId(), course.getTitle(), course.getCourseLevel(), lessons);
     }
 
     private Map<Long, Progress> progressOf(Long userId, Collection<Long> courseIds) {
@@ -384,12 +399,17 @@ public class PersonalizationServiceImpl implements PersonalizationService {
                 .collect(Collectors.toMap(LessonMastery::lessonId, LessonMastery::ratio, (a, b) -> a));
     }
 
-    // Đọc các lượt đã chấm, tra tag câu hỏi rồi giao cho MasteryCalculator
+    // Đọc các lượt đã chấm, tra tag câu hỏi rồi giao cho MasteryCalculator; courseId null là mọi khóa
     MasteryReport masteryReport(Long userId, Long courseId) {
+        return masteryReport(userId, courseId == null ? null : Set.of(courseId));
+    }
+
+    // Như trên, chỉ tính các khóa trong courseIds (null là mọi khóa)
+    MasteryReport masteryReport(Long userId, Set<Long> courseIds) {
         List<ExerciseSubmission> submissions = exerciseSubmissionRepository
                 .findWithLessonByUser(userId, SubmissionStatus.COMPLETED, GradingStatus.GRADED)
                 .stream()
-                .filter(s -> courseId == null || courseId.equals(courseOf(s).getId()))
+                .filter(s -> courseIds == null || courseIds.contains(courseOf(s).getId()))
                 .filter(s -> s.getSnapshot() != null && s.getSnapshot().questions() != null)
                 .toList();
 

@@ -18,9 +18,9 @@ public record UpdateLearningProfileRequest(
         @Max(value = 50, message = "Số bài mỗi tuần tối đa là 50")
         Integer weeklyLessonGoal,
 
-        // Gửi mảng rỗng để bỏ hết danh mục quan tâm
-        @NotNull(message = "Danh sách danh mục quan tâm không được để trống")
-        @Size(max = 20, message = "Chọn tối đa 20 danh mục quan tâm")
-        Set<@NotNull @Positive Long> categoryIds
+        // Khóa đang học muốn tập trung; gửi mảng rỗng để theo mọi khóa
+        @NotNull(message = "Danh sách khóa tập trung không được để trống")
+        @Size(max = 20, message = "Chọn tối đa 20 khóa tập trung")
+        Set<@NotNull @Positive Long> courseIds
 ) {
 }

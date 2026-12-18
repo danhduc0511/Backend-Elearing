@@ -10,7 +10,7 @@ import java.util.Optional;
 @Repository
 public interface LearningProfileRepository extends JpaRepository<LearningProfile, Long> {
 
-    // Hồ sơ của user, nạp luôn danh mục quan tâm
-    @EntityGraph(attributePaths = "categories")
+    // Hồ sơ của user, nạp luôn các khóa tập trung
+    @EntityGraph(attributePaths = "focusCourses")
     Optional<LearningProfile> findByUser_Id(Long userId);
 }

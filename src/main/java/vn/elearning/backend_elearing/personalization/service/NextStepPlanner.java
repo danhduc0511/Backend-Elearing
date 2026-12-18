@@ -21,14 +21,13 @@ public final class NextStepPlanner {
     // Từ số câu chưa sửa này trở lên mới gợi ý "Sửa lỗi sai" cho khóa
     public static final int MIN_OPEN_MISTAKES = 3;
 
-    public static final int INTEREST_BONUS = 10;
     public static final int LEVEL_BONUS = 5;
 
     private NextStepPlanner() {
     }
 
     // Khóa đã đăng ký, lessons đã xếp theo thứ tự chương → bài
-    public record CourseInfo(Long courseId, String title, Long categoryId, CourseLevel level,
+    public record CourseInfo(Long courseId, String title, CourseLevel level,
                              List<LessonInfo> lessons) {
     }
 
@@ -42,7 +41,8 @@ public final class NextStepPlanner {
     public record Practice(Long exerciseId, String title, Long lessonId) {
     }
 
-    public record Preferences(Set<Long> categoryIds, CourseLevel targetLevel) {
+    // Khóa không thuộc phạm vi tập trung đã bị loại trước khi gọi planner
+    public record Preferences(CourseLevel targetLevel) {
     }
 
     /**
@@ -212,14 +212,7 @@ public final class NextStepPlanner {
     }
 
     private static int bonus(CourseInfo course, Preferences preferences) {
-        int bonus = 0;
-        if (course.categoryId() != null && preferences.categoryIds().contains(course.categoryId())) {
-            bonus += INTEREST_BONUS;
-        }
-        if (course.level() != null && course.level() == preferences.targetLevel()) {
-            bonus += LEVEL_BONUS;
-        }
-        return bonus;
+        return course.level() != null && course.level() == preferences.targetLevel() ? LEVEL_BONUS : 0;
     }
 
     private static Instant lastActivity(CourseInfo course, Map<Long, Progress> progress) {

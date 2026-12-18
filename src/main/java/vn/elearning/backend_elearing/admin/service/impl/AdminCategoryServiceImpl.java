@@ -97,7 +97,6 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
             throw new AppException(ErrorCode.ADMIN_CATEGORY_IN_USE);
         }
 
-        categoryRepository.deleteProfileLinks(categoryId);
         categoryRepository.delete(category);
         auditLogService.record(AuditAction.CATEGORY_DELETED, AuditTargetType.CATEGORY, categoryId, category.getTitle());
     }

@@ -170,7 +170,7 @@ class AdminCategoryServiceImplTest {
     // ---------- delete ----------
 
     @Test
-    void delete_removesProfileLinksThenCategory() {
+    void delete_removesCategory() {
         Category category = existing(1L);
         when(courseRepository.countByCategory_Id(1L)).thenReturn(0L);
         when(articleRepository.countByCategory_Id(1L)).thenReturn(0L);
@@ -178,7 +178,6 @@ class AdminCategoryServiceImplTest {
         service.delete(1L);
 
         InOrder order = inOrder(categoryRepository);
-        order.verify(categoryRepository).deleteProfileLinks(1L);
         order.verify(categoryRepository).delete(category);
         verify(auditLogService).record(AuditAction.CATEGORY_DELETED, AuditTargetType.CATEGORY, 1L, category.getTitle());
     }
@@ -191,7 +190,6 @@ class AdminCategoryServiceImplTest {
         when(articleRepository.countByCategory_Id(1L)).thenReturn(articles);
 
         assertErrorCode(() -> service.delete(1L), ErrorCode.ADMIN_CATEGORY_IN_USE);
-        verify(categoryRepository, never()).deleteProfileLinks(anyLong());
         verify(categoryRepository, never()).delete(any(Category.class));
     }
 

@@ -3,7 +3,7 @@ package vn.elearning.backend_elearing.personalization.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import vn.elearning.backend_elearing.comon.entity.BaseEntity;
-import vn.elearning.backend_elearing.course.entity.Category;
+import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.enums.CourseLevel;
 import vn.elearning.backend_elearing.user.entity.User;
 
@@ -40,10 +40,11 @@ public class LearningProfile extends BaseEntity {
     @Builder.Default
     private Integer weeklyLessonGoal = DEFAULT_WEEKLY_GOAL;
 
+    // Khóa đang học muốn tập trung; rỗng là mọi khóa đang học
     @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(name = "learning_profile_categories",
+    @JoinTable(name = "learning_profile_courses",
             joinColumns = @JoinColumn(name = "profile_id"),
-            inverseJoinColumns = @JoinColumn(name = "category_id"))
+            inverseJoinColumns = @JoinColumn(name = "course_id"))
     @Builder.Default
-    private Set<Category> categories = new HashSet<>();
+    private Set<Course> focusCourses = new HashSet<>();
 }

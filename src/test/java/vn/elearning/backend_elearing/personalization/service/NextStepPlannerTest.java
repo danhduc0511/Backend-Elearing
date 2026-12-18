@@ -23,10 +23,10 @@ class NextStepPlannerTest {
     private static final Instant T1 = Instant.parse("2026-12-01T00:00:00Z");
     private static final Instant T2 = Instant.parse("2026-12-02T00:00:00Z");
     private static final Instant T3 = Instant.parse("2026-12-03T00:00:00Z");
-    private static final Preferences NO_PREFS = new Preferences(Set.of(), CourseLevel.BEGINNER);
+    private static final Preferences NO_PREFS = new Preferences(CourseLevel.BEGINNER);
 
     // Khóa 1: bài 11 → 12 → 13 → 14
-    private final CourseInfo course1 = course(1L, 100L, CourseLevel.INTERMEDIATE, 11L, 12L, 13L, 14L);
+    private final CourseInfo course1 = course(1L, CourseLevel.INTERMEDIATE, 11L, 12L, 13L, 14L);
 
     @Test
     void ordersReviewThenContinueThenNextThenPractice() {
@@ -125,21 +125,21 @@ class NextStepPlannerTest {
     }
 
     @Test
-    void interestAndLevelBonusesRaisePriority() {
-        CourseInfo course2 = course(2L, 200L, CourseLevel.BEGINNER, 21L);
-        Preferences prefs = new Preferences(Set.of(200L), CourseLevel.BEGINNER);
+    void levelBonusRaisesPriority() {
+        CourseInfo course2 = course(2L, CourseLevel.BEGINNER, 21L);
+        Preferences prefs = new Preferences(CourseLevel.BEGINNER);
 
         List<NextStep> steps = NextStepPlanner.plan(List.of(course1, course2), Map.of(), Map.of(), List.of(), prefs);
 
-        // Cả hai là NEXT_LESSON; khóa 2 thuộc danh mục quan tâm (+10) và đúng trình độ (+5)
+        // Cả hai là NEXT_LESSON; khóa 2 đúng trình độ mục tiêu (+5)
         assertThat(steps.get(0).courseId()).isEqualTo(2L);
-        assertThat(steps.get(0).priority()).isEqualTo(60 + 10 + 5);
+        assertThat(steps.get(0).priority()).isEqualTo(60 + 5);
         assertThat(steps.get(1).priority()).isEqualTo(60);
     }
 
     @Test
     void samePriority_recentlyActiveCourseFirst() {
-        CourseInfo course2 = course(2L, 200L, CourseLevel.INTERMEDIATE, 21L, 22L);
+        CourseInfo course2 = course(2L, CourseLevel.INTERMEDIATE, 21L, 22L);
         Map<Long, Progress> progress = Map.of(
                 11L, new Progress(true, T1),
                 21L, new Progress(true, T3));
@@ -151,7 +151,7 @@ class NextStepPlannerTest {
 
     @Test
     void finishedCourseHasNoNextLesson() {
-        CourseInfo small = course(3L, 300L, CourseLevel.BEGINNER, 31L);
+        CourseInfo small = course(3L, CourseLevel.BEGINNER, 31L);
 
         List<NextStep> steps = NextStepPlanner.plan(List.of(small),
                 Map.of(31L, new Progress(true, T1)), Map.of(), List.of(), NO_PREFS);
@@ -175,10 +175,10 @@ class NextStepPlannerTest {
                 Map.entry(14L, LessonStatus.NEXT));
     }
 
-    private static CourseInfo course(Long id, Long categoryId, CourseLevel level, Long... lessonIds) {
+    private static CourseInfo course(Long id, CourseLevel level, Long... lessonIds) {
         List<LessonInfo> lessons = java.util.Arrays.stream(lessonIds)
                 .map(l -> new LessonInfo(l, "Bài " + l, id * 10, "Chương 1"))
                 .toList();
-        return new CourseInfo(id, "Khóa " + id, categoryId, level, lessons);
+        return new CourseInfo(id, "Khóa " + id, level, lessons);
     }
 }
