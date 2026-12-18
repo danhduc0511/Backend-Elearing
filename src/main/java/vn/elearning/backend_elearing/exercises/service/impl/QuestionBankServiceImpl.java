@@ -25,6 +25,7 @@ import vn.elearning.backend_elearing.exercises.enums.Difficulty;
 import vn.elearning.backend_elearing.exercises.enums.ExerciseStatus;
 import vn.elearning.backend_elearing.exercises.enums.QuestionType;
 import vn.elearning.backend_elearing.exercises.excel.QuestionExcelReader;
+import vn.elearning.backend_elearing.exercises.enums.QuestionImportType;
 import vn.elearning.backend_elearing.exercises.excel.QuestionExcelTemplate;
 import vn.elearning.backend_elearing.exercises.mapper.QuestionMapper;
 import vn.elearning.backend_elearing.exercises.repository.QuestionRepository;
@@ -147,14 +148,15 @@ public class QuestionBankServiceImpl implements QuestionBankService {
     // Import Excel vào ngân hàng của khóa: một dòng lỗi thì không lưu câu nào (reader ném lỗi trước khi lưu)
     @Override
     @Transactional
-    public QuestionImportResponse importQuestions(Long courseId, Long lessonId, MultipartFile file, Long userId) {
+    public QuestionImportResponse importQuestions(Long courseId, Long lessonId, QuestionImportType type, MultipartFile file,
+                                                  Long userId) {
         // 1. Chỉ giảng viên chủ khóa; bài (nếu có) phải thuộc khóa
         User teacher = exerciseAccess.requireTeacher(userId);
         Course course = exerciseAccess.findOwnedCourse(courseId, userId);
         Lesson lesson = findLessonOfCourse(lessonId, course.getId());
 
         // 2. Đọc và kiểm tra toàn bộ file
-        List<Question> questions = questionExcelReader.read(file).stream()
+        List<Question> questions = questionExcelReader.read(file, type).stream()
                 .map(row -> {
                     Question question = questionMapper.toEntity(row.question(), course, teacher, row.difficulty(), row.tag());
                     question.setLesson(lesson);
@@ -194,8 +196,8 @@ public class QuestionBankServiceImpl implements QuestionBankService {
     }
 
     @Override
-    public byte[] getImportTemplate() {
-        return questionExcelTemplate.build();
+    public byte[] getImportTemplate(QuestionImportType type) {
+        return questionExcelTemplate.build(type);
     }
 
     // Bài của khóa courseId, null nếu không chọn bài; bài không có hoặc thuộc khóa khác thì báo lỗi

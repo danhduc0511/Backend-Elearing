@@ -36,6 +36,7 @@ import vn.elearning.backend_elearing.exercises.dto.response.BankQuestionSummaryR
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionCountsResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.RunCodeResponse;
+import vn.elearning.backend_elearing.exercises.enums.QuestionImportType;
 import vn.elearning.backend_elearing.exercises.excel.QuestionExcelFormat;
 import vn.elearning.backend_elearing.exercises.enums.Difficulty;
 import vn.elearning.backend_elearing.exercises.enums.QuestionType;
@@ -127,32 +128,34 @@ public class QuestionBankController {
     }
 
     @GetMapping("/import/template")
-    @Operation(summary = "Tải file Excel mẫu để import câu hỏi")
+    @Operation(summary = "Tải file Excel mẫu để import câu hỏi theo loại: CHOICE (trắc nghiệm), ESSAY (tự luận), CODE (lập trình)")
     @SecurityRequirement(name = "bearerAuth")
-    public ResponseEntity<byte[]> downloadImportTemplate(@AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<byte[]> downloadImportTemplate(
+            @RequestParam QuestionImportType type, @AuthenticationPrincipal Jwt jwt) {
         JwtUser.userId(jwt);
         ContentDisposition disposition = ContentDisposition.attachment()
-                .filename(QuestionExcelFormat.TEMPLATE_FILE_NAME, StandardCharsets.UTF_8)
+                .filename(QuestionExcelFormat.templateFileName(type), StandardCharsets.UTF_8)
                 .build();
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(QuestionExcelFormat.CONTENT_TYPE))
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                .body(questionBankService.getImportTemplate());
+                .body(questionBankService.getImportTemplate(type));
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Import câu hỏi từ Excel vào ngân hàng của khóa (và bài nếu có); một dòng lỗi thì không lưu câu nào")
+    @Operation(summary = "Import câu hỏi từ Excel theo loại (CHOICE, ESSAY, CODE) vào ngân hàng của khóa (và bài nếu có); một dòng lỗi thì không lưu câu nào")
     @SecurityRequirement(name = "bearerAuth")
     public ApiResponse<QuestionImportResponse> importQuestions(
             @RequestParam Long courseId,
             @RequestParam(required = false) Long lessonId,
+            @RequestParam QuestionImportType type,
             @RequestParam("file") MultipartFile file,
             @AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.<QuestionImportResponse>builder()
                 .code(HttpStatus.CREATED.value())
                 .message("Import câu hỏi thành công")
-                .data(questionBankService.importQuestions(courseId, lessonId, file, JwtUser.userId(jwt)))
+                .data(questionBankService.importQuestions(courseId, lessonId, type, file, JwtUser.userId(jwt)))
                 .build();
     }
 }

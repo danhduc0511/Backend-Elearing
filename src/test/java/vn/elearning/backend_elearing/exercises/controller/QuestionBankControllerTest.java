@@ -22,6 +22,7 @@ import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportRespon
 import vn.elearning.backend_elearing.exercises.dto.response.RunCaseResult;
 import vn.elearning.backend_elearing.exercises.dto.response.RunCodeResponse;
 import vn.elearning.backend_elearing.exercises.enums.RunStatus;
+import vn.elearning.backend_elearing.exercises.enums.QuestionImportType;
 import vn.elearning.backend_elearing.exercises.excel.QuestionExcelFormat;
 import vn.elearning.backend_elearing.exercises.service.QuestionBankService;
 
@@ -102,23 +103,47 @@ class QuestionBankControllerTest {
     @Test
     void importReturnsRowErrorsWithBadRequest() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "cau-hoi.xlsx", QuestionExcelFormat.CONTENT_TYPE, new byte[]{1});
-        when(service.importQuestions(eq(3L), any(), any(), eq(5L))).thenThrow(new AppException(ErrorCode.QUESTION_IMPORT_INVALID,
+        when(service.importQuestions(eq(3L), any(), eq(QuestionImportType.CHOICE), any(), eq(5L))).thenThrow(new AppException(ErrorCode.QUESTION_IMPORT_INVALID,
                 List.of(new QuestionImportError(38, "Đáp án đúng", "Đáp án 'G' không hợp lệ, chỉ dùng chữ A–F"))));
 
-        mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3"))
+        mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3").param("type", "CHOICE"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(5016))
                 .andExpect(jsonPath("$.errors[0].row").value(38))
                 .andExpect(jsonPath("$.errors[0].column").value("Đáp án đúng"))
-                .andExpect(jsonPath("$.errors[0].message").value("Đáp án 'G' không hợp lệ, chỉ dùng chữ A–F"));
+                .andExpect(jsonPath("$.errors[0].message").value("Đáp án 'G' không hợp lệ, chỉ dùng chữ A–F"))
+                .andExpect(jsonPath("$.errors[0].sheet").doesNotExist());
+    }
+
+    @Test
+    void importCodeErrorsCarrySheetName() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "code.xlsx", QuestionExcelFormat.CONTENT_TYPE, new byte[]{1});
+        when(service.importQuestions(eq(3L), any(), eq(QuestionImportType.CODE), any(), eq(5L))).thenThrow(
+                new AppException(ErrorCode.QUESTION_IMPORT_INVALID,
+                        List.of(new QuestionImportError("Test", 4, "Mẫu", "Mẫu phải là Có hoặc Không"))));
+
+        mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3").param("type", "CODE"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].sheet").value("Test"))
+                .andExpect(jsonPath("$.errors[0].row").value(4));
+    }
+
+    @Test
+    void importRejectsUnknownType() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "cau-hoi.xlsx", QuestionExcelFormat.CONTENT_TYPE, new byte[]{1});
+
+        mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3").param("type", "MIXED"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
     }
 
     @Test
     void importReturnsCreatedWithIds() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "cau-hoi.xlsx", QuestionExcelFormat.CONTENT_TYPE, new byte[]{1});
-        when(service.importQuestions(eq(3L), any(), any(), eq(5L))).thenReturn(new QuestionImportResponse(2, List.of("7", "8")));
+        when(service.importQuestions(eq(3L), any(), eq(QuestionImportType.ESSAY), any(), eq(5L))).thenReturn(new QuestionImportResponse(2, List.of("7", "8")));
 
-        mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3"))
+        mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3").param("type", "ESSAY"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.importedCount").value(2))
                 .andExpect(jsonPath("$.data.questionIds[1]").value("8"));
@@ -127,9 +152,9 @@ class QuestionBankControllerTest {
     @Test
     void importPassesLessonId() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "cau-hoi.xlsx", QuestionExcelFormat.CONTENT_TYPE, new byte[]{1});
-        when(service.importQuestions(eq(3L), eq(40L), any(), eq(5L))).thenReturn(new QuestionImportResponse(1, List.of("9")));
+        when(service.importQuestions(eq(3L), eq(40L), eq(QuestionImportType.CODE), any(), eq(5L))).thenReturn(new QuestionImportResponse(1, List.of("9")));
 
-        mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3").param("lessonId", "40"))
+        mockMvc.perform(multipart("/api/v1/question-bank/import").file(file).param("courseId", "3").param("lessonId", "40").param("type", "CODE"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.questionIds[0]").value("9"));
     }
@@ -169,13 +194,13 @@ class QuestionBankControllerTest {
 
     @Test
     void downloadsTemplateAsAttachment() throws Exception {
-        when(service.getImportTemplate()).thenReturn(new byte[]{1, 2, 3});
+        when(service.getImportTemplate(QuestionImportType.CODE)).thenReturn(new byte[]{1, 2, 3});
 
-        mockMvc.perform(get("/api/v1/question-bank/import/template"))
+        mockMvc.perform(get("/api/v1/question-bank/import/template").param("type", "CODE"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", QuestionExcelFormat.CONTENT_TYPE))
                 .andExpect(header().string("Content-Disposition",
-                        org.hamcrest.Matchers.startsWith("attachment; filename=\"mau-ngan-hang-cau-hoi.xlsx\"")))
+                        org.hamcrest.Matchers.startsWith("attachment; filename=\"mau-lap-trinh.xlsx\"")))
                 .andExpect(content().bytes(new byte[]{1, 2, 3}));
     }
 

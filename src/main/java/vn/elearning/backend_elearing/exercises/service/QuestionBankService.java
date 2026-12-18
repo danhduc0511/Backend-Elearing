@@ -9,6 +9,7 @@ import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportRespon
 import vn.elearning.backend_elearing.exercises.enums.Difficulty;
 import vn.elearning.backend_elearing.exercises.enums.QuestionType;
 import org.springframework.web.multipart.MultipartFile;
+import vn.elearning.backend_elearing.exercises.enums.QuestionImportType;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionCountsResponse;
 
 public interface QuestionBankService {
@@ -25,9 +26,9 @@ public interface QuestionBankService {
 
     void deleteQuestion(Long questionId, Long userId);
 
-    QuestionImportResponse importQuestions(Long courseId, Long lessonId, MultipartFile file, Long userId);
+    QuestionImportResponse importQuestions(Long courseId, Long lessonId, QuestionImportType type, MultipartFile file, Long userId);
 
     QuestionCountsResponse countQuestions(Long courseId, Long userId);
 
-    byte[] getImportTemplate();
+    byte[] getImportTemplate(QuestionImportType type);
 }

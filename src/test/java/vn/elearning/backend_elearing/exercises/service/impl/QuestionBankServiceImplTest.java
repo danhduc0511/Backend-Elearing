@@ -31,6 +31,7 @@ import vn.elearning.backend_elearing.exercises.dto.response.BankQuestionResponse
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportError;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionImportResponse;
 import vn.elearning.backend_elearing.exercises.excel.ImportedQuestion;
+import vn.elearning.backend_elearing.exercises.enums.QuestionImportType;
 import vn.elearning.backend_elearing.exercises.excel.QuestionExcelReader;
 import vn.elearning.backend_elearing.exercises.excel.QuestionExcelTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -288,7 +289,7 @@ class QuestionBankServiceImplTest {
     void importsAllRowsIntoOwnCourse() {
         when(courseRepository.findById(3L)).thenReturn(Optional.of(course));
         MockMultipartFile file = new MockMultipartFile("file", "a.xlsx", null, new byte[]{1});
-        when(questionExcelReader.read(file)).thenReturn(List.of(
+        when(questionExcelReader.read(file, QuestionImportType.CHOICE)).thenReturn(List.of(
                 new ImportedQuestion(2, singleChoice("Câu 1"), Difficulty.EASY, "OOP"),
                 new ImportedQuestion(3, singleChoice("Câu 2"), Difficulty.HARD, null)));
         when(questionRepository.saveAll(any())).thenAnswer(invocation -> {
@@ -299,7 +300,7 @@ class QuestionBankServiceImplTest {
             return questions;
         });
 
-        QuestionImportResponse response = service.importQuestions(3L, null, file, TEACHER_ID);
+        QuestionImportResponse response = service.importQuestions(3L, null, QuestionImportType.CHOICE, file, TEACHER_ID);
 
         assertEquals(2, response.importedCount());
         assertEquals(List.of("200", "201"), response.questionIds());
@@ -315,10 +316,10 @@ class QuestionBankServiceImplTest {
     void importSavesNothingWhenFileHasErrors() {
         when(courseRepository.findById(3L)).thenReturn(Optional.of(course));
         MockMultipartFile file = new MockMultipartFile("file", "a.xlsx", null, new byte[]{1});
-        when(questionExcelReader.read(file)).thenThrow(new AppException(ErrorCode.QUESTION_IMPORT_INVALID,
+        when(questionExcelReader.read(file, QuestionImportType.CHOICE)).thenThrow(new AppException(ErrorCode.QUESTION_IMPORT_INVALID,
                 List.of(new QuestionImportError(5, "Đáp án đúng", "Chưa nhập đáp án đúng"))));
 
-        AppException exception = assertThrows(AppException.class, () -> service.importQuestions(3L, null, file, TEACHER_ID));
+        AppException exception = assertThrows(AppException.class, () -> service.importQuestions(3L, null, QuestionImportType.CHOICE, file, TEACHER_ID));
 
         assertEquals(ErrorCode.QUESTION_IMPORT_INVALID, exception.getErrorCode());
         verify(questionRepository, never()).saveAll(any());
@@ -329,10 +330,10 @@ class QuestionBankServiceImplTest {
         when(courseRepository.findById(3L)).thenReturn(Optional.of(Course.builder().id(3L).teacher(User.builder().id(9L).build()).build()));
         MockMultipartFile file = new MockMultipartFile("file", "a.xlsx", null, new byte[]{1});
 
-        AppException exception = assertThrows(AppException.class, () -> service.importQuestions(3L, null, file, TEACHER_ID));
+        AppException exception = assertThrows(AppException.class, () -> service.importQuestions(3L, null, QuestionImportType.CHOICE, file, TEACHER_ID));
 
         assertEquals(ErrorCode.COURSE_NOT_FOUND, exception.getErrorCode());
-        verify(questionExcelReader, never()).read(any());
+        verify(questionExcelReader, never()).read(any(), any());
     }
 
     // ---------- Gắn câu với bài học ----------
@@ -486,12 +487,12 @@ class QuestionBankServiceImplTest {
         Lesson lesson = lessonOf(course, 40L);
         when(lessonRepository.findWithCourseById(40L)).thenReturn(Optional.of(lesson));
         MockMultipartFile file = new MockMultipartFile("file", "a.xlsx", null, new byte[]{1});
-        when(questionExcelReader.read(file)).thenReturn(List.of(
+        when(questionExcelReader.read(file, QuestionImportType.CHOICE)).thenReturn(List.of(
                 new ImportedQuestion(2, singleChoice("Câu 1"), Difficulty.EASY, null),
                 new ImportedQuestion(3, singleChoice("Câu 2"), Difficulty.EASY, null)));
         when(questionRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.importQuestions(3L, 40L, file, TEACHER_ID);
+        service.importQuestions(3L, 40L, QuestionImportType.CHOICE, file, TEACHER_ID);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Question>> saved = ArgumentCaptor.forClass(List.class);
@@ -507,10 +508,10 @@ class QuestionBankServiceImplTest {
         when(lessonRepository.findWithCourseById(41L)).thenReturn(Optional.of(lessonOf(otherCourse, 41L)));
         MockMultipartFile file = new MockMultipartFile("file", "a.xlsx", null, new byte[]{1});
 
-        AppException exception = assertThrows(AppException.class, () -> service.importQuestions(3L, 41L, file, TEACHER_ID));
+        AppException exception = assertThrows(AppException.class, () -> service.importQuestions(3L, 41L, QuestionImportType.CHOICE, file, TEACHER_ID));
 
         assertEquals(ErrorCode.QUESTION_LESSON_NOT_IN_COURSE, exception.getErrorCode());
-        verify(questionExcelReader, never()).read(any());
+        verify(questionExcelReader, never()).read(any(), any());
     }
 
     private static Lesson lessonOf(Course course, Long lessonId) {
