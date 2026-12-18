@@ -4,6 +4,9 @@ import vn.elearning.backend_elearing.exercises.mapper.SubmissionMapper;
 import vn.elearning.backend_elearing.exercises.service.SubmissionGrader;
 import vn.elearning.backend_elearing.exercises.service.SubmissionAnswerValidator;
 import org.mockito.Spy;
+import vn.elearning.backend_elearing.course.entity.Chapter;
+import vn.elearning.backend_elearing.course.entity.Course;
+import vn.elearning.backend_elearing.course.entity.Lesson;
 import vn.elearning.backend_elearing.course.repository.CourseRepository;
 import vn.elearning.backend_elearing.exercises.service.ExerciseAccess;
 import org.junit.jupiter.api.Test;
@@ -82,6 +85,9 @@ class ExerciseSubmissionHistoryTest {
 
         assertEquals("101", response.submissionId());
         assertEquals(GradingStatus.GRADED, response.gradingStatus());
+        // Đủ để quay về bài học chứa đề
+        assertEquals("99", response.courseId());
+        assertEquals("11", response.lessonId());
         assertTrue(response.results().getFirst().isCorrect());
     }
 
@@ -240,7 +246,9 @@ class ExerciseSubmissionHistoryTest {
                 .timeLimit(30).maxScore(new BigDecimal("2")).questions(List.of(question)).build();
         Instant startedAt = Instant.parse("2026-11-25T08:00:00Z");
         return ExerciseSubmission.builder()
-                .id(101L).exercise(Exercise.builder().id(10L).build())
+                .id(101L).exercise(Exercise.builder().id(10L).lesson(Lesson.builder().id(11L)
+                        .chapter(Chapter.builder().id(100L).course(Course.builder().id(99L).build()).build())
+                        .build()).build())
                 .status(status).gradingStatus(gradingStatus)
                 .startedAt(startedAt).expiresAt(startedAt.plusSeconds(1800))
                 .submittedAt(submitted ? startedAt.plusSeconds(600) : null)

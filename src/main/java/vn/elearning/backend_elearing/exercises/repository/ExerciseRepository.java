@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
 import vn.elearning.backend_elearing.exercises.entity.Exercise;
 import vn.elearning.backend_elearing.exercises.enums.Difficulty;
 import vn.elearning.backend_elearing.exercises.enums.ExerciseStatus;
@@ -67,6 +68,49 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
                           @Param("exerciseType") ExerciseType exerciseType,
                           @Param("difficulty") Difficulty difficulty,
                           Pageable pageable);
+
+    // Lọc đề đã xuất bản trong các khóa học viên đã ghi danh (ACTIVE hoặc COMPLETED) theo các tham số tùy chọn.
+    @Query(value = """
+            SELECT e FROM Exercise e
+            JOIN FETCH e.lesson l
+            JOIN FETCH l.chapter ch
+            JOIN FETCH ch.course c
+            WHERE e.status = vn.elearning.backend_elearing.exercises.enums.ExerciseStatus.PUBLISHED
+              AND EXISTS (
+                    SELECT en.id FROM Enrollment en
+                    WHERE en.userId.id = :studentId
+                      AND en.courseId.id = c.id
+                      AND en.status IN :enrollmentStatuses
+              )
+              AND (:courseId IS NULL OR c.id = :courseId)
+              AND (:lessonId IS NULL OR l.id = :lessonId)
+              AND (:exerciseType IS NULL OR e.exerciseType = :exerciseType)
+              AND (:difficulty IS NULL OR e.difficulty = :difficulty)
+            """,
+            countQuery = """
+                    SELECT COUNT(e) FROM Exercise e
+                    JOIN e.lesson l
+                    JOIN l.chapter ch
+                    JOIN ch.course c
+                    WHERE e.status = vn.elearning.backend_elearing.exercises.enums.ExerciseStatus.PUBLISHED
+                      AND EXISTS (
+                            SELECT en.id FROM Enrollment en
+                            WHERE en.userId.id = :studentId
+                              AND en.courseId.id = c.id
+                              AND en.status IN :enrollmentStatuses
+                      )
+                      AND (:courseId IS NULL OR c.id = :courseId)
+                      AND (:lessonId IS NULL OR l.id = :lessonId)
+                      AND (:exerciseType IS NULL OR e.exerciseType = :exerciseType)
+                      AND (:difficulty IS NULL OR e.difficulty = :difficulty)
+                    """)
+    Page<Exercise> searchForStudent(@Param("studentId") Long studentId,
+                                    @Param("enrollmentStatuses") Collection<EnrollmentStatus> enrollmentStatuses,
+                                    @Param("courseId") Long courseId,
+                                    @Param("lessonId") Long lessonId,
+                                    @Param("exerciseType") ExerciseType exerciseType,
+                                    @Param("difficulty") Difficulty difficulty,
+                                    Pageable pageable);
 
     // Đếm số câu của nhiều đề trong một query, tránh nạp toàn bộ câu hỏi chỉ để lấy size()
     @Query("""

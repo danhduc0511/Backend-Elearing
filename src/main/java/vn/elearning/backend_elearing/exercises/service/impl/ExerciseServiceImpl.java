@@ -11,6 +11,7 @@ import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.util.TextUtils;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.entity.Lesson;
+import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
 import vn.elearning.backend_elearing.course.repository.LessonRepository;
 import vn.elearning.backend_elearing.exercises.dto.request.AddExerciseQuestionsRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.CreateExerciseRequest;
@@ -34,6 +35,7 @@ import vn.elearning.backend_elearing.exercises.service.ExerciseService;
 import vn.elearning.backend_elearing.exercises.service.PagingRules;
 import vn.elearning.backend_elearing.exercises.service.QuestionRules;
 import vn.elearning.backend_elearing.user.entity.User;
+import vn.elearning.backend_elearing.user.enums.UserRole;
 
 import java.math.BigDecimal;
 import java.util.HashSet;
@@ -49,6 +51,7 @@ public class ExerciseServiceImpl implements ExerciseService {
 
     private static final int MAX_QUESTIONS = 100;
     private static final Set<String> SORT_FIELDS = Set.of("id", "title", "timeLimit", "maxScore", "createdAt", "updatedAt");
+    private static final Set<EnrollmentStatus> ENROLLED_STATUSES = Set.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED);
 
     private final ExerciseRepository exerciseRepository;
     private final QuestionRepository questionRepository;
@@ -116,7 +119,7 @@ public class ExerciseServiceImpl implements ExerciseService {
         return exerciseMapper.toDetailResponse(exerciseRepository.save(exercise));
     }
 
-    // Danh sách đề của giảng viên, phân trang, lọc
+    // Danh sách đề: giảng viên xem đề trong khóa của mình; học viên xem đề đã xuất bản trong khóa đã ghi danh
     @Override
     @Transactional(readOnly = true)
     public PageResponse<ExerciseSummaryResponse> getExercises(
@@ -126,12 +129,21 @@ public class ExerciseServiceImpl implements ExerciseService {
         // 1. Kiểm tra tham số phân trang và sắp xếp
         Pageable pageable = PagingRules.pageable(page, size, PagingRules.NO_MAX_SIZE, sortBy, direction, SORT_FIELDS);
 
-        // 2. Chỉ giảng viên, chỉ xem đề trong khóa của mình
-        exerciseAccess.requireTeacher(userId);
+        // 2. Chỉ giảng viên hoặc học viên
+        User user = exerciseAccess.requireTeacherOrStudent(userId);
 
-        // 3. Truy vấn trang đề (đã fetch bài học, chương, khóa học)
-        Page<Exercise> exercisePage = exerciseRepository
-                .search(userId, courseId, lessonId, status, exerciseType, difficulty, pageable);
+        // 3. Truy vấn trang đề theo vai trò (đã fetch bài học, chương, khóa học)
+        Page<Exercise> exercisePage;
+        if (user.getRole() == UserRole.STUDENT) {
+            if (status != null && status != ExerciseStatus.PUBLISHED) {
+                return PageResponse.from(Page.empty(pageable));
+            }
+            exercisePage = exerciseRepository.searchForStudent(
+                    userId, ENROLLED_STATUSES, courseId, lessonId, exerciseType, difficulty, pageable);
+        } else {
+            exercisePage = exerciseRepository
+                    .search(userId, courseId, lessonId, status, exerciseType, difficulty, pageable);
+        }
 
         // 4. Đếm số câu của cả trang bằng một query tổng hợp
         Map<Long, Long> questionCounts = countQuestions(exercisePage.getContent());

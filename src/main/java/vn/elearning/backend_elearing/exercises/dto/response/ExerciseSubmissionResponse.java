@@ -20,6 +20,8 @@ public record ExerciseSubmissionResponse(
         String exerciseId,
         String exerciseTitle,
         ExerciseType exerciseType,
+        String courseId,                      // khóa chứa đề, để quay về đúng chỗ
+        String lessonId,                      // bài học chứa đề
         BigDecimal totalScore,                // điểm đạt được; null khi chưa chấm xong
         BigDecimal maxScore,
         Integer correctCount,                 // trắc nghiệm

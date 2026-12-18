@@ -14,6 +14,7 @@ import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseQuestio
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseSubmissionResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.TestResultDetail;
 import vn.elearning.backend_elearing.exercises.entity.CodeConfig;
+import vn.elearning.backend_elearing.course.entity.Lesson;
 import vn.elearning.backend_elearing.exercises.entity.Exercise;
 import vn.elearning.backend_elearing.exercises.entity.ExerciseQuestion;
 import vn.elearning.backend_elearing.exercises.entity.ExerciseSubmission;
@@ -111,6 +112,8 @@ public class SubmissionMapper {
                 .exerciseId(String.valueOf(submission.getExercise().getId()))
                 .exerciseTitle(snapshot.title())
                 .exerciseType(snapshot.exerciseType())
+                .courseId(courseIdOf(submission.getExercise()))
+                .lessonId(lessonIdOf(submission.getExercise()))
                 .totalScore(submission.getScore())
                 .maxScore(submission.getMaxScore())
                 .correctCount(submission.getCorrectCount())
@@ -120,6 +123,18 @@ public class SubmissionMapper {
                 .failureMessage(submission.getGradingStatus() == GradingStatus.FAILED ? GRADING_FAILED_MESSAGE : null)
                 .results(snapshot.questions().stream().map(this::toQuestionResult).toList())
                 .build();
+    }
+
+    private static String lessonIdOf(Exercise exercise) {
+        return exercise.getLesson() == null ? null : String.valueOf(exercise.getLesson().getId());
+    }
+
+    private static String courseIdOf(Exercise exercise) {
+        Lesson lesson = exercise.getLesson();
+        if (lesson == null || lesson.getChapter() == null || lesson.getChapter().getCourse() == null) {
+            return null;
+        }
+        return String.valueOf(lesson.getChapter().getCourse().getId());
     }
 
     // Chụp câu trong đề (thứ tự, điểm theo đề; nội dung theo câu), tự luận không có lựa chọn
