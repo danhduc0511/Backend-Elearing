@@ -28,7 +28,10 @@ import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionSt
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionSummaryResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.RunCodeResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseSubmissionResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.SubmissionCourseResponse;
 import vn.elearning.backend_elearing.exercises.service.ExerciseSubmissionService;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/exercise-submission")
@@ -110,18 +113,31 @@ public class ExerciseSubmissionController {
     }
 
     @GetMapping("/me")
-    @Operation(summary = "Lịch sử mọi lượt làm bài của học viên, lọc theo đề nếu có")
+    @Operation(summary = "Lịch sử mọi lượt làm bài của học viên, lọc theo đề hoặc theo khóa nếu có")
     @SecurityRequirement(name = "bearerAuth")
     public ApiResponse<PageResponse<ExerciseSubmissionSummaryResponse>> getMySubmissions(
             @RequestParam(value = "exerciseId", required = false) @Positive Long exerciseId,
+            @RequestParam(value = "courseId", required = false) @Positive Long courseId,
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
             @AuthenticationPrincipal Jwt jwt) {
         PageResponse<ExerciseSubmissionSummaryResponse> response =
-                submissionService.getMySubmissions(JwtUser.userId(jwt), exerciseId, page, size);
+                submissionService.getMySubmissions(JwtUser.userId(jwt), exerciseId, courseId, page, size);
         return ApiResponse.<PageResponse<ExerciseSubmissionSummaryResponse>>builder()
                 .code(HttpStatus.OK.value())
                 .message("Lấy lịch sử làm bài thành công")
+                .data(response)
+                .build();
+    }
+
+    @GetMapping("/me/courses")
+    @Operation(summary = "Các khóa học viên đã có lượt làm bài, kèm số lượt")
+    @SecurityRequirement(name = "bearerAuth")
+    public ApiResponse<List<SubmissionCourseResponse>> getMySubmissionCourses(@AuthenticationPrincipal Jwt jwt) {
+        List<SubmissionCourseResponse> response = submissionService.getMySubmissionCourses(JwtUser.userId(jwt));
+        return ApiResponse.<List<SubmissionCourseResponse>>builder()
+                .code(HttpStatus.OK.value())
+                .message("Lấy danh sách khóa đã làm bài thành công")
                 .data(response)
                 .build();
     }

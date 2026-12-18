@@ -18,6 +18,7 @@ import vn.elearning.backend_elearing.exercises.dto.request.UserAnswer;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionStatisticsResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionSummaryResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.SubmissionCourseResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseSubmissionResponse;
 import vn.elearning.backend_elearing.exercises.entity.Exercise;
 import vn.elearning.backend_elearing.exercises.entity.ExerciseSubmission;
@@ -41,6 +42,7 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -189,16 +191,35 @@ public class ExerciseSubmissionServiceImpl implements ExerciseSubmissionService 
         return submissionMapper.toSubmissionResponse(submission);
     }
 
-    // Lịch sử mọi lượt của học viên, mới nhất trước
+    // Lịch sử mọi lượt của học viên, mới nhất trước; lọc theo đề (ưu tiên) hoặc theo khóa
     @Override
     @Transactional(readOnly = true)
     public PageResponse<ExerciseSubmissionSummaryResponse> getMySubmissions(
-            Long userId, Long exerciseId, int page, int size) {
+            Long userId, Long exerciseId, Long courseId, int page, int size) {
         Pageable pageable = PagingRules.pageable(page, size, Sort.by("startedAt").descending());
-        Page<ExerciseSubmission> submissions = exerciseId == null
-                ? submissionRepository.findByUser_Id(userId, pageable)
-                : submissionRepository.findByUser_IdAndExercise_Id(userId, exerciseId, pageable);
+        Page<ExerciseSubmission> submissions;
+        if (exerciseId != null) {
+            submissions = submissionRepository.findByUser_IdAndExercise_Id(userId, exerciseId, pageable);
+        } else if (courseId != null) {
+            submissions = submissionRepository.findByUser_IdAndExercise_Lesson_Chapter_Course_Id(
+                    userId, courseId, pageable);
+        } else {
+            submissions = submissionRepository.findByUser_Id(userId, pageable);
+        }
         return PageResponse.from(submissions.map(submissionMapper::toSummaryResponse));
+    }
+
+    // Các khóa đã có lượt làm bài, kèm số lượt, làm bộ lọc cho lịch sử
+    @Override
+    @Transactional(readOnly = true)
+    public List<SubmissionCourseResponse> getMySubmissionCourses(Long userId) {
+        return submissionRepository.countByCourse(userId).stream()
+                .map(row -> SubmissionCourseResponse.builder()
+                        .courseId(String.valueOf(row.getCourseId()))
+                        .courseTitle(row.getCourseTitle())
+                        .submissionCount(row.getSubmissionCount())
+                        .build())
+                .toList();
     }
 
     // Thống kê các lượt đã chấm của học viên

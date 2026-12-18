@@ -30,6 +30,29 @@ public interface ExerciseSubmissionRepository extends JpaRepository<ExerciseSubm
     // Mọi lượt của học viên trong một đề
     Page<ExerciseSubmission> findByUser_IdAndExercise_Id(Long userId, Long exerciseId, Pageable pageable);
 
+    // Mọi lượt của học viên trong một khóa (đề → bài học → chương → khóa)
+    Page<ExerciseSubmission> findByUser_IdAndExercise_Lesson_Chapter_Course_Id(
+            Long userId, Long courseId, Pageable pageable);
+
+    // Các khóa học viên đã làm bài, khóa có lượt gần nhất đứng trước
+    @Query("""
+            SELECT c.id AS courseId, c.title AS courseTitle, COUNT(s) AS submissionCount
+            FROM ExerciseSubmission s
+            JOIN s.exercise.lesson.chapter.course c
+            WHERE s.user.id = :userId
+            GROUP BY c.id, c.title
+            ORDER BY MAX(s.startedAt) DESC
+            """)
+    List<CourseSubmissionCount> countByCourse(@Param("userId") Long userId);
+
+    interface CourseSubmissionCount {
+        Long getCourseId();
+
+        String getCourseTitle();
+
+        Long getSubmissionCount();
+    }
+
     // Thống kê bằng một query tổng hợp; correctCount khác null là lượt trắc nghiệm
     @Query("""
             SELECT COUNT(s) AS totalSubmissions,

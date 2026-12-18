@@ -21,6 +21,7 @@ import vn.elearning.backend_elearing.exercises.dto.request.UserAnswer;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionStatisticsResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionSummaryResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.SubmissionCourseResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.QuestionResultResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.RunCaseResult;
 import vn.elearning.backend_elearing.exercises.dto.response.RunCodeResponse;
@@ -224,14 +225,14 @@ class ExerciseSubmissionControllerTest {
 
     @Test
     void listsMySubmissionsWithFilterAndPaging() throws Exception {
-        when(service.getMySubmissions(7L, 10L, 2, 5)).thenReturn(new PageResponse<>(
+        when(service.getMySubmissions(7L, 10L, 99L, 2, 5)).thenReturn(new PageResponse<>(
                 List.of(ExerciseSubmissionSummaryResponse.builder()
                         .submissionId("101").submissionStatus(SubmissionStatus.COMPLETED)
                         .gradingStatus(GradingStatus.GRADED).exerciseId("10").exerciseTitle("Java cơ bản").build()),
                 2, 5, 6, 2));
 
         mockMvc.perform(get("/api/v1/exercise-submission/me")
-                        .param("exerciseId", "10").param("page", "2").param("size", "5"))
+                        .param("exerciseId", "10").param("courseId", "99").param("page", "2").param("size", "5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.page").value(2))
                 .andExpect(jsonPath("$.data.totalElements").value(6))
@@ -241,12 +242,24 @@ class ExerciseSubmissionControllerTest {
 
     @Test
     void listsMySubmissionsWithDefaultPaging() throws Exception {
-        when(service.getMySubmissions(7L, null, 1, 10)).thenReturn(new PageResponse<>(List.of(), 1, 10, 0, 0));
+        when(service.getMySubmissions(7L, null, null, 1, 10)).thenReturn(new PageResponse<>(List.of(), 1, 10, 0, 0));
 
         mockMvc.perform(get("/api/v1/exercise-submission/me"))
                 .andExpect(status().isOk());
 
-        verify(service).getMySubmissions(7L, null, 1, 10);
+        verify(service).getMySubmissions(7L, null, null, 1, 10);
+    }
+
+    @Test
+    void listsMySubmissionCourses() throws Exception {
+        when(service.getMySubmissionCourses(7L)).thenReturn(List.of(SubmissionCourseResponse.builder()
+                .courseId("99").courseTitle("Java OOP").submissionCount(4).build()));
+
+        // /me/courses không bị hiểu nhầm thành /{submissionId}
+        mockMvc.perform(get("/api/v1/exercise-submission/me/courses"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].courseId").value("99"))
+                .andExpect(jsonPath("$.data[0].submissionCount").value(4));
     }
 
     @Test

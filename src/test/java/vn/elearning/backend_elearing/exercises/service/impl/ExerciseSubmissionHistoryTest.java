@@ -25,6 +25,7 @@ import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionStatisticsResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionSummaryResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.SubmissionCourseResponse;
 import vn.elearning.backend_elearing.exercises.entity.Exercise;
 import vn.elearning.backend_elearing.exercises.entity.ExerciseSubmission;
 import vn.elearning.backend_elearing.exercises.entity.SubmissionSnapshot;
@@ -109,7 +110,7 @@ class ExerciseSubmissionHistoryTest {
         when(submissionRepository.findByUser_Id(eq(7L), any(Pageable.class)))
                 .thenAnswer(invocation -> new PageImpl<>(List.of(submission), invocation.getArgument(1), 11));
 
-        PageResponse<ExerciseSubmissionSummaryResponse> response = service.getMySubmissions(7L, null, 2, 10);
+        PageResponse<ExerciseSubmissionSummaryResponse> response = service.getMySubmissions(7L, null, null, 2, 10);
 
         // Trang 2 (1-based) ứng với trang 1 của Spring, sắp startedAt giảm dần
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
@@ -134,16 +135,61 @@ class ExerciseSubmissionHistoryTest {
         when(submissionRepository.findByUser_IdAndExercise_Id(eq(7L), eq(10L), any(Pageable.class)))
                 .thenAnswer(invocation -> new PageImpl<>(List.of(), invocation.getArgument(2), 0));
 
-        PageResponse<ExerciseSubmissionSummaryResponse> response = service.getMySubmissions(7L, 10L, 1, 10);
+        PageResponse<ExerciseSubmissionSummaryResponse> response = service.getMySubmissions(7L, 10L, 99L, 1, 10);
 
         assertEquals(1, response.page());
         assertTrue(response.content().isEmpty());
         verify(submissionRepository, never()).findByUser_Id(any(), any());
+        verify(submissionRepository, never()).findByUser_IdAndExercise_Lesson_Chapter_Course_Id(any(), any(), any());
+    }
+
+    @Test
+    void filtersAttemptsByCourse() {
+        ExerciseSubmission submission = submission(SubmissionStatus.COMPLETED, GradingStatus.GRADED);
+        when(submissionRepository.findByUser_IdAndExercise_Lesson_Chapter_Course_Id(eq(7L), eq(99L), any(Pageable.class)))
+                .thenAnswer(invocation -> new PageImpl<>(List.of(submission), invocation.getArgument(2), 1));
+
+        PageResponse<ExerciseSubmissionSummaryResponse> response = service.getMySubmissions(7L, null, 99L, 1, 10);
+
+        assertEquals(1, response.totalElements());
+        assertEquals("101", response.content().getFirst().submissionId());
+        verify(submissionRepository, never()).findByUser_Id(any(), any());
+    }
+
+    @Test
+    void listsCoursesWithAttemptCount() {
+        when(submissionRepository.countByCourse(7L)).thenReturn(List.of(courseCount(99L, "Java OOP", 4)));
+
+        List<SubmissionCourseResponse> response = service.getMySubmissionCourses(7L);
+
+        assertEquals(1, response.size());
+        assertEquals("99", response.getFirst().courseId());
+        assertEquals("Java OOP", response.getFirst().courseTitle());
+        assertEquals(4, response.getFirst().submissionCount());
+    }
+
+    private static ExerciseSubmissionRepository.CourseSubmissionCount courseCount(Long id, String title, long count) {
+        return new ExerciseSubmissionRepository.CourseSubmissionCount() {
+            @Override
+            public Long getCourseId() {
+                return id;
+            }
+
+            @Override
+            public String getCourseTitle() {
+                return title;
+            }
+
+            @Override
+            public Long getSubmissionCount() {
+                return count;
+            }
+        };
     }
 
     @Test
     void rejectsInvalidPaging() {
-        AppException exception = assertThrows(AppException.class, () -> service.getMySubmissions(7L, null, 0, 10));
+        AppException exception = assertThrows(AppException.class, () -> service.getMySubmissions(7L, null, null, 0, 10));
 
         assertEquals(ErrorCode.INVALID_REQUEST, exception.getErrorCode());
         verifyNoInteractions(submissionRepository);

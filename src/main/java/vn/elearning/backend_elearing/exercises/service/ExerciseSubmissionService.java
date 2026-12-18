@@ -7,6 +7,9 @@ import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionRe
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionStatisticsResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionSummaryResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseSubmissionResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.SubmissionCourseResponse;
+
+import java.util.List;
 
 public interface ExerciseSubmissionService {
 
@@ -18,7 +21,10 @@ public interface ExerciseSubmissionService {
 
     ExerciseSubmissionResponse getSubmission(Long submissionId, Long userId);
 
-    PageResponse<ExerciseSubmissionSummaryResponse> getMySubmissions(Long userId, Long exerciseId, int page, int size);
+    PageResponse<ExerciseSubmissionSummaryResponse> getMySubmissions(
+            Long userId, Long exerciseId, Long courseId, int page, int size);
+
+    List<SubmissionCourseResponse> getMySubmissionCourses(Long userId);
 
     ExerciseSubmissionStatisticsResponse getMyStatistics(Long userId);
 }
