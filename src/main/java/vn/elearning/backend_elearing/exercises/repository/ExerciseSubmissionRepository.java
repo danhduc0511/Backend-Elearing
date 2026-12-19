@@ -10,6 +10,8 @@ import vn.elearning.backend_elearing.exercises.entity.ExerciseSubmission;
 import vn.elearning.backend_elearing.exercises.enums.GradingStatus;
 import vn.elearning.backend_elearing.exercises.enums.SubmissionStatus;
 
+import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -98,6 +100,111 @@ public interface ExerciseSubmissionRepository extends JpaRepository<ExerciseSubm
     List<AttemptRow> findAttemptsInCourse(@Param("userId") Long userId,
                                           @Param("courseId") Long courseId,
                                           @Param("status") SubmissionStatus status);
+
+    // ===== Thống kê cho giảng viên =====
+    // Điểm quy về thang 10; lượt đạt khi score * 10 >= passScore * maxScore
+
+    // Tổng hợp lượt của cả một khóa
+    @Query("""
+            SELECT COUNT(s) AS attempts,
+                   COUNT(DISTINCT s.user.id) AS students,
+                   AVG(s.score * 10 / NULLIF(s.maxScore, 0)) AS avgScore,
+                   MAX(s.score * 10 / NULLIF(s.maxScore, 0)) AS highestScore,
+                   MIN(s.score * 10 / NULLIF(s.maxScore, 0)) AS lowestScore,
+                   COALESCE(SUM(CASE WHEN s.score * 10 >= :passScore * s.maxScore THEN 1 ELSE 0 END), 0) AS passed
+            FROM ExerciseSubmission s
+            WHERE s.exercise.lesson.chapter.course.id = :courseId
+              AND s.status = :status AND s.gradingStatus = :gradingStatus
+            """)
+    ScoreAggregate aggregateByCourse(@Param("courseId") Long courseId,
+                                     @Param("status") SubmissionStatus status,
+                                     @Param("gradingStatus") GradingStatus gradingStatus,
+                                     @Param("passScore") BigDecimal passScore);
+
+    // Tổng hợp lượt theo từng đề, một query cho cả trang; đề không có lượt thì không có dòng
+    @Query("""
+            SELECT s.exercise.id AS exerciseId,
+                   COUNT(s) AS attempts,
+                   COUNT(DISTINCT s.user.id) AS students,
+                   AVG(s.score * 10 / NULLIF(s.maxScore, 0)) AS avgScore,
+                   MAX(s.score * 10 / NULLIF(s.maxScore, 0)) AS highestScore,
+                   MIN(s.score * 10 / NULLIF(s.maxScore, 0)) AS lowestScore,
+                   COALESCE(SUM(CASE WHEN s.score * 10 >= :passScore * s.maxScore THEN 1 ELSE 0 END), 0) AS passed
+            FROM ExerciseSubmission s
+            WHERE s.exercise.id IN :exerciseIds
+              AND s.status = :status AND s.gradingStatus = :gradingStatus
+            GROUP BY s.exercise.id
+            """)
+    List<ExerciseScoreAggregate> aggregateByExercises(@Param("exerciseIds") Collection<Long> exerciseIds,
+                                                      @Param("status") SubmissionStatus status,
+                                                      @Param("gradingStatus") GradingStatus gradingStatus,
+                                                      @Param("passScore") BigDecimal passScore);
+
+    // Số lượt đã nộp của khóa đang ở các trạng thái chấm này (chờ chấm / chấm lỗi)
+    long countByExercise_Lesson_Chapter_Course_IdAndStatusAndGradingStatusIn(
+            Long courseId, SubmissionStatus status, Collection<GradingStatus> gradingStatuses);
+
+    // Mọi lượt của một đề ở trạng thái này, mới nhất trước (đọc snapshot để thống kê từng câu)
+    List<ExerciseSubmission> findByExercise_IdAndStatusAndGradingStatusOrderByStartedAtDesc(
+            Long exerciseId, SubmissionStatus status, GradingStatus gradingStatus);
+
+    // Lượt trong các khóa của giảng viên. status null thì bỏ lượt đang làm.
+    // keywordPattern luôn khác null: "%từ khóa%" đã viết thường và escape bằng '!', hoặc "%" để không lọc.
+    @Query(value = """
+            SELECT s FROM ExerciseSubmission s
+            JOIN FETCH s.user u
+            JOIN FETCH s.exercise e
+            JOIN FETCH e.lesson l
+            JOIN FETCH l.chapter ch
+            JOIN FETCH ch.course c
+            WHERE c.teacher.id = :teacherId
+              AND (:courseId IS NULL OR c.id = :courseId)
+              AND (:exerciseId IS NULL OR e.id = :exerciseId)
+              AND ((:status IS NULL AND s.status <> vn.elearning.backend_elearing.exercises.enums.SubmissionStatus.IN_PROGRESS)
+                   OR s.status = :status)
+              AND (LOWER(u.fullName) LIKE :keywordPattern ESCAPE '!' OR LOWER(u.email) LIKE :keywordPattern ESCAPE '!')
+            """,
+            countQuery = """
+                    SELECT COUNT(s) FROM ExerciseSubmission s
+                    JOIN s.user u
+                    JOIN s.exercise e
+                    JOIN e.lesson l
+                    JOIN l.chapter ch
+                    JOIN ch.course c
+                    WHERE c.teacher.id = :teacherId
+                      AND (:courseId IS NULL OR c.id = :courseId)
+                      AND (:exerciseId IS NULL OR e.id = :exerciseId)
+                      AND ((:status IS NULL AND s.status <> vn.elearning.backend_elearing.exercises.enums.SubmissionStatus.IN_PROGRESS)
+                           OR s.status = :status)
+                      AND (LOWER(u.fullName) LIKE :keywordPattern ESCAPE '!' OR LOWER(u.email) LIKE :keywordPattern ESCAPE '!')
+                    """)
+    Page<ExerciseSubmission> searchForTeacher(@Param("teacherId") Long teacherId,
+                                              @Param("courseId") Long courseId,
+                                              @Param("exerciseId") Long exerciseId,
+                                              @Param("status") SubmissionStatus status,
+                                              @Param("keywordPattern") String keywordPattern,
+                                              Pageable pageable);
+
+    // Lượt theo id nếu đề thuộc khóa của giảng viên
+    Optional<ExerciseSubmission> findByIdAndExercise_Lesson_Chapter_Course_Teacher_Id(Long id, Long teacherId);
+
+    interface ScoreAggregate {
+        Long getAttempts();
+
+        Long getStudents();
+
+        Number getAvgScore();
+
+        Number getHighestScore();
+
+        Number getLowestScore();
+
+        Number getPassed();
+    }
+
+    interface ExerciseScoreAggregate extends ScoreAggregate {
+        Long getExerciseId();
+    }
 
     interface AttemptRow {
         Long getExerciseId();

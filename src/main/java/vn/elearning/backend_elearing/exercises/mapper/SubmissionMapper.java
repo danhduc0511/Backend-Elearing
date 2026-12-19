@@ -12,9 +12,12 @@ import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseDetail;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseOption;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseQuestion;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseSubmissionResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.TeacherSubmissionSummaryResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.TestResultDetail;
 import vn.elearning.backend_elearing.exercises.entity.CodeConfig;
+import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.entity.Lesson;
+import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.exercises.entity.Exercise;
 import vn.elearning.backend_elearing.exercises.entity.ExerciseQuestion;
 import vn.elearning.backend_elearing.exercises.entity.ExerciseSubmission;
@@ -97,6 +100,29 @@ public class SubmissionMapper {
                 .maxScore(submission.getMaxScore())
                 .correctCount(submission.getCorrectCount())
                 .totalQuestions(submission.getTotalQuestions())
+                .submittedAt(submission.getSubmittedAt())
+                .build();
+    }
+
+    // Một dòng trong danh sách lượt của giảng viên; học viên, đề, khóa đã được fetch cùng query
+    public TeacherSubmissionSummaryResponse toTeacherSummaryResponse(ExerciseSubmission submission) {
+        User student = submission.getUser();
+        Exercise exercise = submission.getExercise();
+        Course course = exercise.getLesson().getChapter().getCourse();
+        return TeacherSubmissionSummaryResponse.builder()
+                .submissionId(String.valueOf(submission.getId()))
+                .studentId(String.valueOf(student.getId()))
+                .studentName(student.getFullName())
+                .studentEmail(student.getEmail())
+                .courseId(String.valueOf(course.getId()))
+                .courseTitle(course.getTitle())
+                .exerciseId(String.valueOf(exercise.getId()))
+                .exerciseTitle(submission.getSnapshot().title())
+                .submissionStatus(submission.getStatus())
+                .gradingStatus(submission.getGradingStatus())
+                .score(submission.getScore())
+                .maxScore(submission.getMaxScore())
+                .startedAt(submission.getStartedAt())
                 .submittedAt(submission.getSubmittedAt())
                 .build();
     }

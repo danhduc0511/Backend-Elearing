@@ -24,6 +24,8 @@ import vn.elearning.backend_elearing.exercises.dto.request.ExerciseSubmissionReq
 import vn.elearning.backend_elearing.exercises.dto.request.PreviewExerciseRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.RunCodeRequest;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.TeacherSubmissionSummaryResponse;
+import vn.elearning.backend_elearing.exercises.enums.SubmissionStatus;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionStatisticsResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionSummaryResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.RunCodeResponse;
@@ -152,6 +154,30 @@ public class ExerciseSubmissionController {
                 .message("Lấy thống kê làm bài thành công")
                 .data(response)
                 .build();
+    }
+
+    @GetMapping("/teacher")
+    @Operation(summary = "Giảng viên xem lượt làm bài của học viên trong các khóa của mình")
+    @SecurityRequirement(name = "bearerAuth")
+    public ApiResponse<PageResponse<TeacherSubmissionSummaryResponse>> getTeacherSubmissions(
+            @RequestParam(value = "courseId", required = false) @Positive Long courseId,
+            @RequestParam(value = "exerciseId", required = false) @Positive Long exerciseId,
+            @RequestParam(value = "status", required = false) SubmissionStatus status,
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "size", defaultValue = "10") int size,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Lấy danh sách bài nộp thành công", submissionService.getTeacherSubmissions(
+                JwtUser.userId(jwt), courseId, exerciseId, status, keyword, page, size));
+    }
+
+    @GetMapping("/teacher/{submissionId}")
+    @Operation(summary = "Giảng viên xem chi tiết một lượt làm bài của học viên")
+    @SecurityRequirement(name = "bearerAuth")
+    public ApiResponse<ExerciseSubmissionResponse> getTeacherSubmission(
+            @PathVariable("submissionId") @Positive Long submissionId, @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Lấy kết quả làm bài thành công",
+                submissionService.getTeacherSubmission(submissionId, JwtUser.userId(jwt)));
     }
 
     @GetMapping("/{submissionId}")

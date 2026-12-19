@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
+import vn.elearning.backend_elearing.comon.util.TextUtils;
 import vn.elearning.backend_elearing.course.entity.Enrollment;
 import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
 import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
@@ -20,6 +21,7 @@ import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionSt
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSubmissionSummaryResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.SubmissionCourseResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.StartExerciseSubmissionResponse;
+import vn.elearning.backend_elearing.exercises.dto.response.TeacherSubmissionSummaryResponse;
 import vn.elearning.backend_elearing.exercises.entity.Exercise;
 import vn.elearning.backend_elearing.exercises.entity.ExerciseSubmission;
 import vn.elearning.backend_elearing.exercises.entity.SubmissionSnapshot;
@@ -45,6 +47,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -52,6 +55,7 @@ public class ExerciseSubmissionServiceImpl implements ExerciseSubmissionService 
 
     // Cho trễ 30 giây bù độ trễ mạng
     private static final long GRACE_SECONDS = 30;
+    private static final int TEACHER_MAX_PAGE_SIZE = 50;
 
     private final ExerciseSubmissionRepository submissionRepository;
     private final ExerciseRepository exerciseRepository;
@@ -252,5 +256,42 @@ public class ExerciseSubmissionServiceImpl implements ExerciseSubmissionService 
                 .accuracy(accuracy)
                 .perfectScores(stats.getPerfectScores().longValue())
                 .build();
+    }
+
+    // Lượt của học viên trong các khóa của giảng viên, mới bắt đầu trước; không lọc trạng thái thì bỏ lượt đang làm
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<TeacherSubmissionSummaryResponse> getTeacherSubmissions(
+            Long userId, Long courseId, Long exerciseId, SubmissionStatus status, String keyword, int page, int size) {
+        // 1. Kiểm tra phân trang và vai trò
+        Pageable pageable = PagingRules.pageable(page, size, TEACHER_MAX_PAGE_SIZE, "startedAt", "desc",
+                Set.of("startedAt"));
+        exerciseAccess.requireTeacher(userId);
+
+        // 2. Có lọc khóa thì khóa phải thuộc giảng viên
+        if (courseId != null) {
+            exerciseAccess.findOwnedCourse(courseId, userId);
+        }
+
+        // 3. Truy vấn một lần, đã fetch học viên, đề, bài học, chương, khóa
+        Page<ExerciseSubmission> submissions = submissionRepository.searchForTeacher(
+                userId, courseId, exerciseId, status, TextUtils.likePattern(keyword), pageable);
+        return PageResponse.from(submissions.map(submissionMapper::toTeacherSummaryResponse));
+    }
+
+    // Chi tiết một lượt của học viên, chỉ khi đề thuộc khóa của giảng viên
+    @Override
+    @Transactional(readOnly = true)
+    public ExerciseSubmissionResponse getTeacherSubmission(Long submissionId, Long userId) {
+        exerciseAccess.requireTeacher(userId);
+        ExerciseSubmission submission = submissionRepository
+                .findByIdAndExercise_Lesson_Chapter_Course_Teacher_Id(submissionId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.SUBMISSION_NOT_FOUND));
+
+        // Học viên đang làm thì chưa xem được
+        if (submission.getStatus() == SubmissionStatus.IN_PROGRESS) {
+            throw new AppException(ErrorCode.SUBMISSION_NOT_SUBMITTED);
+        }
+        return submissionMapper.toSubmissionResponse(submission);
     }
 }

@@ -138,6 +138,21 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
             """)
     Optional<Exercise> findWithChapterById(@Param("id") Long id);
 
+    // Số đề của một khóa theo trạng thái; trạng thái không có đề thì không có dòng
+    @Query("""
+            SELECT e.status AS status, COUNT(e) AS exerciseCount
+            FROM Exercise e
+            WHERE e.lesson.chapter.course.id = :courseId
+            GROUP BY e.status
+            """)
+    List<StatusCount> countByStatusOfCourse(@Param("courseId") Long courseId);
+
+    interface StatusCount {
+        ExerciseStatus getStatus();
+
+        Long getExerciseCount();
+    }
+
     interface QuestionCount {
         Long getExerciseId();
 

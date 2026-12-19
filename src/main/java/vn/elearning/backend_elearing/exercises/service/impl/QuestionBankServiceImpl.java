@@ -38,7 +38,6 @@ import vn.elearning.backend_elearing.user.entity.User;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -92,7 +91,7 @@ public class QuestionBankServiceImpl implements QuestionBankService {
         //    "Chưa gắn bài" loại trừ lọc theo chương/bài nên bỏ hai lọc đó
         Page<Question> questionPage = questionRepository.search(userId, courseId,
                 unassigned ? null : chapterId, unassigned ? null : lessonId, unassigned,
-                questionType, difficulty, TextUtils.stripToNull(tag), toKeywordPattern(keyword), pageable);
+                questionType, difficulty, TextUtils.stripToNull(tag), TextUtils.likePattern(keyword), pageable);
         Map<Long, Long> exerciseCounts = countExercises(questionPage.getContent());
         return PageResponse.from(questionPage.map(question ->
                 questionMapper.toBankSummary(question, exerciseCounts.getOrDefault(question.getId(), 0L))));
@@ -214,19 +213,6 @@ public class QuestionBankServiceImpl implements QuestionBankService {
     private Question findOwnedQuestion(Long questionId, Long userId) {
         return questionRepository.findByIdAndCourse_Teacher_IdAndDeletedAtIsNull(questionId, userId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
-    }
-
-    // Mẫu LIKE cho từ khóa: viết thường, escape %, _ và ! bằng '!' (khớp ESCAPE '!' trong query); trống thì "%"
-    private String toKeywordPattern(String keyword) {
-        String value = TextUtils.stripToNull(keyword);
-        if (value == null) {
-            return "%";
-        }
-        String escaped = value.toLowerCase(Locale.ROOT)
-                .replace("!", "!!")
-                .replace("%", "!%")
-                .replace("_", "!_");
-        return "%" + escaped + "%";
     }
 
     private Map<Long, Long> countExercises(List<Question> questions) {

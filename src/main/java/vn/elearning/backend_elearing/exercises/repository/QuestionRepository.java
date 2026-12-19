@@ -136,6 +136,23 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
                                                             @Param("status") ExerciseStatus status,
                                                             @Param("types") Collection<QuestionType> types);
 
+    // Số câu chưa xóa của một khóa theo cặp (loại, độ khó); service cộng dồn theo từng chiều
+    @Query("""
+            SELECT q.questionType AS questionType, q.difficulty AS difficulty, COUNT(q) AS questionCount
+            FROM Question q
+            WHERE q.course.id = :courseId AND q.deletedAt IS NULL
+            GROUP BY q.questionType, q.difficulty
+            """)
+    List<TypeDifficultyCount> countByTypeAndDifficulty(@Param("courseId") Long courseId);
+
+    interface TypeDifficultyCount {
+        QuestionType getQuestionType();
+
+        Difficulty getDifficulty();
+
+        Long getQuestionCount();
+    }
+
     interface LessonQuestionCount {
         Long getLessonId();
 
