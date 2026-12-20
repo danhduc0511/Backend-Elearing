@@ -69,24 +69,14 @@ public enum ErrorCode {
     LESSON_DOCUMENT_NOT_FOUND(7000, "Không tìm thấy tài liệu", HttpStatus.NOT_FOUND),
     LESSON_DOCUMENT_ACCESS_DENIED(7001, "Bạn cần đăng ký khóa học để xem tài liệu này", HttpStatus.FORBIDDEN),
 
-    PROFILE_COURSE_INVALID(8000, "Chỉ chọn được khóa bạn đang học", HttpStatus.BAD_REQUEST),
-    PERSONALIZATION_NOT_ENROLLED(8001, "Bạn chưa đăng ký khóa học này", HttpStatus.FORBIDDEN),
-    ADVICE_AI_UNAVAILABLE(8002, "AI tạm thời không tạo được lời khuyên, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
-
-    MISTAKE_NOT_FOUND(8100, "Bạn chưa từng làm sai câu hỏi này", HttpStatus.NOT_FOUND),
-    MISTAKE_EXPLAIN_UNSUPPORTED(8101, "Câu tự luận đã có nhận xét AI khi chấm, không cần giải thích thêm", HttpStatus.BAD_REQUEST),
-    MISTAKE_AI_UNAVAILABLE(8102, "AI tạm thời không giải thích được lỗi sai, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
-    PRACTICE_NOTHING_TO_PRACTICE(8103, "Chưa có câu sai trắc nghiệm nào để ôn trong khóa này", HttpStatus.CONFLICT),
-    PRACTICE_NOT_FOUND(8104, "Không tìm thấy lượt ôn tập", HttpStatus.NOT_FOUND),
-    PRACTICE_ALREADY_SUBMITTED(8105, "Lượt ôn tập này đã nộp", HttpStatus.CONFLICT),
-
-    SKIP_TEST_NOT_ENOUGH_QUESTIONS(8200, "Bài học này chưa đủ câu trắc nghiệm để kiểm tra vượt", HttpStatus.CONFLICT),
-    SKIP_TEST_LESSON_DONE(8201, "Bạn đã học xong hoặc đã chứng minh bài này, không cần kiểm tra vượt", HttpStatus.CONFLICT),
-    SKIP_TEST_COOLDOWN(8202, "Bạn vừa kiểm tra chưa đạt, vui lòng thử lại sau 24 giờ", HttpStatus.CONFLICT),
-    SKIP_TEST_NOT_FOUND(8203, "Không tìm thấy lượt kiểm tra vượt", HttpStatus.NOT_FOUND),
+    SELF_STUDY_NOT_ENROLLED(8001, "Bạn chưa đăng ký khóa học này", HttpStatus.FORBIDDEN),
+    REVIEW_NOT_FOUND(8400, "Không tìm thấy việc cần làm", HttpStatus.NOT_FOUND),
+    REVIEW_NOT_PENDING(8401, "Việc này đã xong hoặc đã bỏ qua", HttpStatus.CONFLICT),
+    REVIEW_EXPLAIN_UNSUPPORTED(8402, "Chỉ giải thích được mục hổng kiến thức nền", HttpStatus.BAD_REQUEST),
+    SELF_STUDY_AI_UNAVAILABLE(8403, "AI tạm thời không trả lời được, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
+    GOAL_COURSE_INVALID(8404, "Khóa trong mục tiêu phải là khóa đã đăng ký, không trùng, tối đa 5 khóa", HttpStatus.BAD_REQUEST),
 
     COURSE_ASSISTANT_AI_UNAVAILABLE(8300, "Trợ lý AI tạm thời không trả lời được, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
-    SKIP_TEST_ALREADY_SUBMITTED(8204, "Lượt kiểm tra vượt này đã nộp", HttpStatus.CONFLICT),
 
     ADMIN_CANNOT_MODIFY_SELF(9000, "Không thể tự khóa hoặc tự đổi vai trò tài khoản của chính mình", HttpStatus.BAD_REQUEST),
     ADMIN_TEACHER_HAS_COURSES(9001, "Giảng viên đang phụ trách khóa học, không thể đổi sang vai trò khác", HttpStatus.CONFLICT),

@@ -34,7 +34,6 @@ import vn.elearning.backend_elearing.exercises.repository.ExerciseSubmissionRepo
 import vn.elearning.backend_elearing.exercises.service.ExerciseAccess;
 import vn.elearning.backend_elearing.exercises.service.SubmissionAnswerValidator;
 import vn.elearning.backend_elearing.exercises.service.SubmissionGrader;
-import vn.elearning.backend_elearing.mistakes.service.MistakeCollector;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -227,16 +226,6 @@ class ExerciseSubmissionCodeTest {
                 List.of(new UserAnswer("5", List.of("1"), null, CodeLanguage.PYTHON, "print(1)"))))
                 .isInstanceOfSatisfying(AppException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SUBMISSION_INVALID_ANSWER));
-    }
-
-    @Test
-    void codeQuestionsStayOutOfMistakes() {
-        SubmissionSnapshot.SnapshotQuestion graded = codeQuestion().toBuilder()
-                .result(SubmissionSnapshot.SnapshotResult.builder().correct(false).earnedScore(BigDecimal.ZERO).build())
-                .build();
-        List<MistakeCollector.Mistake> mistakes = MistakeCollector.collect(List.of(new MistakeCollector.Attempt(
-                MistakeCollector.Source.EXERCISE, 1L, "Khóa", 2L, "Bài", Instant.now(), List.of(graded))), Map.of());
-        assertThat(mistakes).isEmpty();
     }
 
     private void assertError(ExerciseSubmissionRequest request, ErrorCode code) {

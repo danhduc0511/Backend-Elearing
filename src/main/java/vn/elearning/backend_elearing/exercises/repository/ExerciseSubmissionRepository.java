@@ -11,6 +11,7 @@ import vn.elearning.backend_elearing.exercises.enums.GradingStatus;
 import vn.elearning.backend_elearing.exercises.enums.SubmissionStatus;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -100,6 +101,24 @@ public interface ExerciseSubmissionRepository extends JpaRepository<ExerciseSubm
     List<AttemptRow> findAttemptsInCourse(@Param("userId") Long userId,
                                           @Param("courseId") Long courseId,
                                           @Param("status") SubmissionStatus status);
+
+    // Lượt đã nộp và đã chấm của học viên trong các khóa, chỉ lấy cột cần cho tự học
+    @Query("""
+            SELECT s.exercise.id AS exerciseId, s.exercise.lesson.id AS lessonId,
+                   s.exercise.exerciseType AS exerciseType, s.score AS score, s.maxScore AS maxScore,
+                   s.submittedAt AS submittedAt
+            FROM ExerciseSubmission s
+            WHERE s.user.id = :userId AND s.status = :status AND s.gradingStatus = :gradingStatus
+              AND s.exercise.lesson.chapter.course.id IN :courseIds
+            """)
+    List<GradedAttemptRow> findGradedAttempts(@Param("userId") Long userId,
+                                              @Param("courseIds") Collection<Long> courseIds,
+                                              @Param("status") SubmissionStatus status,
+                                              @Param("gradingStatus") GradingStatus gradingStatus);
+
+    // Thời điểm nộp mọi lượt đã nộp của học viên (chuỗi ngày học)
+    @Query("SELECT s.submittedAt FROM ExerciseSubmission s WHERE s.user.id = :userId AND s.status = :status AND s.submittedAt IS NOT NULL")
+    List<Instant> findSubmittedAtByUser(@Param("userId") Long userId, @Param("status") SubmissionStatus status);
 
     // ===== Thống kê cho giảng viên =====
     // Điểm quy về thang 10; lượt đạt khi score * 10 >= passScore * maxScore
@@ -204,6 +223,20 @@ public interface ExerciseSubmissionRepository extends JpaRepository<ExerciseSubm
 
     interface ExerciseScoreAggregate extends ScoreAggregate {
         Long getExerciseId();
+    }
+
+    interface GradedAttemptRow {
+        Long getExerciseId();
+
+        Long getLessonId();
+
+        vn.elearning.backend_elearing.exercises.enums.ExerciseType getExerciseType();
+
+        java.math.BigDecimal getScore();
+
+        java.math.BigDecimal getMaxScore();
+
+        Instant getSubmittedAt();
     }
 
     interface AttemptRow {

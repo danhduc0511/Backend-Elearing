@@ -56,8 +56,7 @@ rate-limit:
       refill-period: 6s
       paths:
         - POST /api/v1/ai/course-assistant/chat
-        - POST /api/v1/mistakes/*/explain
-        - POST /api/v1/personalization/advice
+        - POST /api/v1/self-study/reviews/*/explain
     - name: default
       by: USER
       capacity: 60

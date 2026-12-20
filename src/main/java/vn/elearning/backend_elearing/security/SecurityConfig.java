@@ -90,6 +90,8 @@ public class SecurityConfig {
                                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                                 // Trợ lý AI tìm khóa học chỉ dành cho học viên
                                 .requestMatchers("/api/v1/ai/course-assistant/**").hasRole("STUDENT")
+                                // Tự học chỉ dành cho học viên
+                                .requestMatchers("/api/v1/self-study/**").hasRole("STUDENT")
                                 .anyRequest().authenticated()
                         )
                 .exceptionHandling(ex -> ex.accessDeniedHandler(new CustomAccessDeniedHandler()))

@@ -34,6 +34,16 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     List<Enrollment> findWithCourseByUser(@Param("userId") Long userId,
                                           @Param("status") EnrollmentStatus status);
 
+    // Khóa đã đăng ký của học viên theo nhiều trạng thái, nạp sẵn khóa (dùng cho tự học)
+    @Query("""
+            SELECT e FROM Enrollment e
+            JOIN FETCH e.courseId c
+            WHERE e.userId.id = :userId AND e.status IN :statuses
+            ORDER BY e.createdAt DESC
+            """)
+    List<Enrollment> findWithCourseByUserAndStatusIn(@Param("userId") Long userId,
+                                                     @Param("statuses") Collection<EnrollmentStatus> statuses);
+
     @Query("SELECT e.courseId.id, COUNT(e) FROM Enrollment e WHERE e.courseId.id IN :courseIds GROUP BY e.courseId.id")
     List<Object[]> countGroupByCourseIds(@Param("courseIds") Collection<Long> courseIds);
 
