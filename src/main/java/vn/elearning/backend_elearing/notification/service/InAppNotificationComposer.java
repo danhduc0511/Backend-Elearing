@@ -51,6 +51,10 @@ public class InAppNotificationComposer {
             case LESSON_ADDED -> of("Bài học mới",
                     "Khóa " + course + " vừa có bài " + quoted(m.param(NotificationParams.LESSON_NAME)) + ".",
                     lessonLink(m));
+            case COURSE_RATED -> of("Đánh giá mới",
+                    orDefault(m.param(NotificationParams.STUDENT_NAME), "Một học viên") + " đánh giá "
+                            + orDefault(m.param(NotificationParams.STARS), "") + " sao khóa " + course + ".",
+                    courseId == null ? null : path("/teacher/courses/", courseId) + "/reviews");
             case ACCOUNT_LOCKED -> Optional.empty();
         };
     }

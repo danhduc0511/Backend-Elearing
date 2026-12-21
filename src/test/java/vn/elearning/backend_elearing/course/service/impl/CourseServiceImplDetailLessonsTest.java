@@ -1,5 +1,6 @@
 package vn.elearning.backend_elearing.course.service.impl;
 
+import vn.elearning.backend_elearing.course.service.CourseRatingService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -52,6 +53,8 @@ class CourseServiceImplDetailLessonsTest {
     private EnrollmentRepository enrollmentRepository;
     @Mock
     private FileService fileService;
+    @Mock
+    private CourseRatingService courseRatingService;
     @InjectMocks
     private CourseServiceImpl service;
 

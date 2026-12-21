@@ -1,5 +1,6 @@
 package vn.elearning.backend_elearing.course.service.impl;
 
+import vn.elearning.backend_elearing.course.service.CourseRatingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,6 +48,8 @@ class CourseServiceImplUpdateThumbnailTest {
     private EnrollmentRepository enrollmentRepository;
     @Mock
     private FileService fileService;
+    @Mock
+    private CourseRatingService courseRatingService;
     @InjectMocks
     private CourseServiceImpl service;
 

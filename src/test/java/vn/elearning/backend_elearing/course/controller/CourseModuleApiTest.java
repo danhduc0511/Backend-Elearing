@@ -1,5 +1,6 @@
 package vn.elearning.backend_elearing.course.controller;
 
+import vn.elearning.backend_elearing.course.service.CourseRatingService;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -187,6 +188,8 @@ class CourseModuleApiTest {
         when(chapters.countGroupByCourseIds(List.of(7L, 8L))).thenReturn(List.<Object[]>of(new Object[]{7L, 2L}));
         when(lessons.countGroupByCourseIds(List.of(7L, 8L))).thenReturn(List.<Object[]>of(new Object[]{7L, 5L}));
         when(enrollments.countGroupByCourseIds(List.of(7L, 8L))).thenReturn(List.<Object[]>of(new Object[]{7L, 3L}));
+        when(context.getBean(CourseRatingService.class).getStats(List.of(7L, 8L)))
+                .thenReturn(Map.of(7L, new CourseRatingService.Stats(4.5, 12)));
 
         mvc.perform(authorized(get("/api/v1/courses/me"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(2))
@@ -196,6 +199,9 @@ class CourseModuleApiTest {
                 .andExpect(jsonPath("$.data.content[0].lessonCount").value(5))
                 .andExpect(jsonPath("$.data.content[0].studentCount").value(3))
                 .andExpect(jsonPath("$.data.content[0].rating").value(4.5))
+                .andExpect(jsonPath("$.data.content[0].ratingCount").value(12))
+                .andExpect(jsonPath("$.data.content[1].rating").doesNotExist())
+                .andExpect(jsonPath("$.data.content[1].ratingCount").value(0))
                 .andExpect(jsonPath("$.data.content[0].chapters").doesNotExist())
                 .andExpect(jsonPath("$.data.content[1].status").value("DRAFT"))
                 .andExpect(jsonPath("$.data.content[1].chaptersCount").value(0))
@@ -406,5 +412,6 @@ class CourseModuleApiTest {
         @Bean UserDetailsService userDetailsService() { return mock(UserDetailsService.class); }
         @Bean FileService fileService() { return mock(FileService.class); }
         @Bean CourseReviewService courseReviewService() { return mock(CourseReviewService.class); }
+        @Bean CourseRatingService courseRatingService() { return mock(CourseRatingService.class); }
     }
 }

@@ -31,6 +31,7 @@ import vn.elearning.backend_elearing.course.repository.ChapterRepository;
 import vn.elearning.backend_elearing.course.repository.CourseRepository;
 import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
 import vn.elearning.backend_elearing.course.repository.LessonRepository;
+import vn.elearning.backend_elearing.course.service.CourseRatingService;
 import vn.elearning.backend_elearing.course.service.CourseService;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.enums.UserRole;
@@ -52,7 +53,6 @@ public class CourseServiceImpl implements CourseService {
     private static final int MAX_SLUG_PREFIX_LENGTH = 222;
     private static final Set<String> SORT_FIELDS = Set.of("id", "title", "price", "createdAt");
     // Chức năng đánh giá (review) chưa triển khai nên tạm trả điểm cố định
-    private static final double DEFAULT_RATING = 4.5;
 
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
@@ -61,6 +61,7 @@ public class CourseServiceImpl implements CourseService {
     private final LessonRepository lessonRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final FileService fileService;
+    private final CourseRatingService courseRatingService;
 
     @Override
     @Transactional
@@ -173,9 +174,12 @@ public class CourseServiceImpl implements CourseService {
             int page, int size, String sortBy, String direction) {
         Pageable pageable = buildPageable(page, size, sortBy, direction);
 
-        Page<CourseDetailResponse> courses = courseRepository
-                .findByCourseStaus(CourseStaus.PUBLISHED, pageable)
-                .map(this::toCourseDetailResponse);
+        Page<Course> page0 = courseRepository.findByCourseStaus(CourseStaus.PUBLISHED, pageable);
+        // Điểm đánh giá của cả trang trong 1 truy vấn
+        Map<Long, CourseRatingService.Stats> stats = courseRatingService.getStats(
+                page0.getContent().stream().map(Course::getId).toList());
+        Page<CourseDetailResponse> courses = page0
+                .map(course -> toCourseDetailResponse(course, null, stats.get(course.getId())));
 
         return new PageResponse<>(
                 courses.getContent(),
@@ -194,7 +198,8 @@ public class CourseServiceImpl implements CourseService {
                 .findBySlugAndCourseStaus(slug, CourseStaus.PUBLISHED)
                 .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
 
-        return toCourseDetailResponse(course, lessonsByChapter(course.getId()));
+        return toCourseDetailResponse(course, lessonsByChapter(course.getId()),
+                courseRatingService.getStats(List.of(course.getId())).get(course.getId()));
     }
 
     // Bài học của khóa, nhóm theo chương, giữ thứ tự chương → bài
@@ -230,6 +235,7 @@ public class CourseServiceImpl implements CourseService {
                 ? Map.of() : toCountMap(lessonRepository.countGroupByCourseIds(courseIds));
         Map<Long, Long> studentCounts = courseIds.isEmpty()
                 ? Map.of() : toCountMap(enrollmentRepository.countGroupByCourseIds(courseIds));
+        Map<Long, CourseRatingService.Stats> ratingStats = courseRatingService.getStats(courseIds);
 
         // 4. Map sang DTO rút gọn và trả về dạng phân trang
         Page<TeacherCourseSummaryResponse> result = courses.map(course -> TeacherCourseSummaryResponse.builder()
@@ -243,7 +249,8 @@ public class CourseServiceImpl implements CourseService {
                 .chaptersCount(chapterCounts.getOrDefault(course.getId(), 0L))
                 .lessonCount(lessonCounts.getOrDefault(course.getId(), 0L))
                 .studentCount(studentCounts.getOrDefault(course.getId(), 0L))
-                .rating(DEFAULT_RATING)
+                .rating(ratingStats.containsKey(course.getId()) ? ratingStats.get(course.getId()).average() : null)
+                .ratingCount(ratingStats.containsKey(course.getId()) ? ratingStats.get(course.getId()).count() : 0L)
                 .build());
 
         return new PageResponse<>(
@@ -294,12 +301,13 @@ public class CourseServiceImpl implements CourseService {
     }
 
     private CourseDetailResponse toCourseDetailResponse(Course course) {
-        return toCourseDetailResponse(course, null);
+        return toCourseDetailResponse(course, null,
+                courseRatingService.getStats(List.of(course.getId())).get(course.getId()));
     }
 
-    // lessonsByChapter = null: không kèm bài học (danh sách khóa, tạo khóa)
+    // lessonsByChapter = null: không kèm bài học (danh sách khóa, tạo khóa); rating = null: chưa có đánh giá
     private CourseDetailResponse toCourseDetailResponse(
-            Course course, Map<Long, List<LessonResponse>> lessonsByChapter) {
+            Course course, Map<Long, List<LessonResponse>> lessonsByChapter, CourseRatingService.Stats rating) {
         List<ChapterResponse> chapters = (course.getChapters() !=null)
                 ?course.getChapters().stream()
                 .sorted(Comparator.comparingInt(Chapter::getOrderIndex)
@@ -328,6 +336,8 @@ public class CourseServiceImpl implements CourseService {
                 .teacherId(course.getTeacher().getId())
                 .categoryId(course.getCategory().getId())
                 .categoryName(course.getCategory().getTitle())
+                .ratingAverage(rating == null ? null : rating.average())
+                .ratingCount(rating == null ? 0L : rating.count())
                 .build();
     }
 

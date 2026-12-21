@@ -12,7 +12,9 @@ public enum NotificationType {
     /** Giảng viên gửi thông báo cho học viên đang học khóa. */
     COURSE_ANNOUNCEMENT(true, true),
     /** Khóa đã xuất bản có bài học mới; chỉ báo trên chuông. */
-    LESSON_ADDED(true, false);
+    LESSON_ADDED(true, false),
+    /** Học viên vừa đánh giá khóa của giảng viên; chỉ báo trên chuông. */
+    COURSE_RATED(true, false);
 
     private final boolean inApp;
     private final boolean email;

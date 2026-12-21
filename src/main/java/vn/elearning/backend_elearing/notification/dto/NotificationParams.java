@@ -26,6 +26,8 @@ public final class NotificationParams {
     public static final String CONTENT = "content";
     /** Tên bài học vừa thêm (LESSON_ADDED). */
     public static final String LESSON_NAME = "lessonName";
+    /** Số sao học viên vừa đánh giá, 1–5 (COURSE_RATED). */
+    public static final String STARS = "stars";
 
     private NotificationParams() {
     }

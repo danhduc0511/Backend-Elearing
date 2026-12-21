@@ -5,5 +5,6 @@ public enum AuditTargetType {
     USER,
     COURSE,
     CATEGORY,
-    ARTICLE
+    ARTICLE,
+    RATING
 }

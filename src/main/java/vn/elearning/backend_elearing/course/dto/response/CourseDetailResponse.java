@@ -24,6 +24,9 @@ public record CourseDetailResponse(
         Long teacherId,
         Long categoryId,
         // Tên danh mục: FE lọc khóa theo danh mục mà không phải gọi thêm API danh mục
-        String categoryName
+        String categoryName,
+        // Điểm đánh giá (đánh giá đang hiện): null khi chưa có đánh giá
+        Double ratingAverage,
+        long ratingCount
 ) {
 }

@@ -18,6 +18,8 @@ public record TeacherCourseSummaryResponse(
         long chaptersCount,
         long lessonCount,
         long studentCount,
-        double rating
+        // Điểm đánh giá thật (đánh giá đang hiện): null khi chưa có đánh giá
+        Double rating,
+        long ratingCount
 ) {
 }

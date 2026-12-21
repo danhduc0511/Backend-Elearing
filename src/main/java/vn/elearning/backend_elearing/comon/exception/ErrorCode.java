@@ -76,6 +76,12 @@ public enum ErrorCode {
     SELF_STUDY_AI_UNAVAILABLE(8403, "AI tạm thời không trả lời được, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
     GOAL_COURSE_INVALID(8404, "Khóa trong mục tiêu phải là khóa đã đăng ký, không trùng, tối đa 5 khóa", HttpStatus.BAD_REQUEST),
 
+    RATING_NOT_FOUND(8500, "Không tìm thấy đánh giá", HttpStatus.NOT_FOUND),
+    RATING_ALREADY_EXISTS(8501, "Bạn đã đánh giá khóa học này", HttpStatus.CONFLICT),
+    RATING_NOT_ENROLLED(8502, "Bạn cần mua khóa học để viết đánh giá", HttpStatus.FORBIDDEN),
+    RATING_OWN_COURSE(8503, "Giảng viên không thể đánh giá khóa học của mình", HttpStatus.FORBIDDEN),
+    RATING_REPLY_FORBIDDEN(8504, "Chỉ giảng viên của khóa học được trả lời đánh giá", HttpStatus.FORBIDDEN),
+
     COURSE_ASSISTANT_AI_UNAVAILABLE(8300, "Trợ lý AI tạm thời không trả lời được, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
 
     ADMIN_CANNOT_MODIFY_SELF(9000, "Không thể tự khóa hoặc tự đổi vai trò tài khoản của chính mình", HttpStatus.BAD_REQUEST),

@@ -21,5 +21,8 @@ public enum AuditAction {
     CATEGORY_UPDATED,
     CATEGORY_DELETED,
     // Nội dung
-    ARTICLE_DELETED_BY_ADMIN
+    ARTICLE_DELETED_BY_ADMIN,
+    // Đánh giá khóa học
+    RATING_HIDDEN,
+    RATING_SHOWN
 }
