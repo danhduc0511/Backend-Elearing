@@ -116,6 +116,7 @@ public class SepayWebhookServiceImpl implements SepayWebhookService {
         return save(transaction, SepayTransactionResult.MATCHED, null);
     }
 
+    // Trả null khi đơn được cấp quyền; đơn đủ tiền thì đóng luôn các đơn chờ khác của khóa đó
     private String rejectReason(PaymentOrder order, SepayWebhookRequest request) {
         if (order.getStatus() == PaymentOrderStatus.PAID) {
             return "ORDER_PAID"; // chuyển 2 lần: giữ lại để hoàn tiền tay
@@ -127,6 +128,10 @@ public class SepayWebhookServiceImpl implements SepayWebhookService {
         if (request.transferAmount().compareTo(order.getAmount()) < 0) {
             return "AMOUNT_LOW";
         }
+        // Tiền về muộn cho mã cũ khi học viên đã tạo mã mới: đóng mã mới để không chuyển tiền lần hai.
+        // Làm trước khi kiểm tra ghi danh: nếu mã mới đang được webhook khác xử lý thì chờ nó xong
+        orderRepository.cancelOtherPendingOrders(
+                order.getUser().getId(), order.getCourse().getId(), order.getId(), clock.instant());
         if (enrollmentRepository.existsByUserIdAndCourseId(order.getUser().getId(), order.getCourse().getId())) {
             return "ALREADY_ENROLLED";
         }

@@ -36,7 +36,7 @@ class PaymentOrderControllerTest {
     private MockMvc mockMvc;
 
     private final PaymentOrderResponse pending = new PaymentOrderResponse("EDU7K2Q9XPA", 10L, "Lập trình Java OOP",
-            "demo-java-oop", new BigDecimal("499000"), PaymentOrderStatus.PENDING,
+            "demo-java-oop", new BigDecimal("499000"), PaymentOrderStatus.PENDING, false,
             new PaymentOrderResponse.Bank("MBBank", "0123456789", "NGUYEN VAN A"), "EDU7K2Q9XPA",
             "https://qr.sepay.vn/img?acc=0123456789&bank=MBBank&amount=499000&des=EDU7K2Q9XPA",
             Instant.parse("2026-12-21T09:15:00Z"), null, Instant.parse("2026-12-21T09:00:00Z"));

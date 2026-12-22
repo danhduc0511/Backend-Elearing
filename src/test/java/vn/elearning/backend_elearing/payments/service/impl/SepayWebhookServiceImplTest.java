@@ -157,11 +157,24 @@ class SepayWebhookServiceImplTest {
         verify(enrollService).enrollPaid(any(), any(), any());
     }
 
+    @Test
+    void latePaymentForOldCode_closesNewerPendingOrderBeforeEnrolling() {
+        order.setStatus(PaymentOrderStatus.EXPIRED);
+
+        service.handle(incoming(1, CODE, "499000"), "{}");
+
+        var inOrder = inOrder(orderRepository, enrollmentRepository, enrollService);
+        inOrder.verify(orderRepository).cancelOtherPendingOrders(21L, 85L, 1L, NOW);
+        inOrder.verify(enrollmentRepository).existsByUserIdAndCourseId(21L, 85L);
+        inOrder.verify(enrollService).enrollPaid(any(), any(), any());
+    }
+
     // ---------- không cấp quyền ----------
 
     @Test
     void amountLow_unmatchedAndOrderStaysPending() {
         assertUnmatched(incoming(1, CODE, "498999.99"), "AMOUNT_LOW");
+        verify(orderRepository, never()).cancelOtherPendingOrders(any(), any(), any(), any());
         assertThat(order.getStatus()).isEqualTo(PaymentOrderStatus.PENDING);
     }
 

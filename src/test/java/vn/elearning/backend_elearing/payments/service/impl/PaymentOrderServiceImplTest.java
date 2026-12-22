@@ -207,6 +207,22 @@ class PaymentOrderServiceImplTest {
     }
 
     @Test
+    void getOrder_paidThroughAnotherOrder_reportsEnrolled() {
+        PaymentOrder closed = PaymentOrder.builder().id(5L).code("EDUAAAA2222").user(student).course(course)
+                .amount(new BigDecimal("499000.00")).status(PaymentOrderStatus.CANCELLED)
+                .expiresAt(NOW.plusSeconds(60)).build();
+        when(orderRepository.findByCode("EDUAAAA2222")).thenReturn(Optional.of(closed));
+        assertThat(service.getOrder(STUDENT_ID, "EDUAAAA2222").enrolled()).isFalse();
+
+        when(enrollmentRepository.existsByUserIdAndCourseId(STUDENT_ID, COURSE_ID)).thenReturn(true);
+        PaymentOrderResponse response = service.getOrder(STUDENT_ID, "EDUAAAA2222");
+
+        assertThat(response.enrolled()).isTrue();
+        assertThat(response.status()).isEqualTo(PaymentOrderStatus.CANCELLED);
+        assertThat(response.qrUrl()).isNull();
+    }
+
+    @Test
     void getOrder_someoneElsesOrder_notFound() {
         PaymentOrder order = pendingOrder("EDUAAAA2222", NOW.plusSeconds(60));
         order.setUser(User.builder().id(99L).build());

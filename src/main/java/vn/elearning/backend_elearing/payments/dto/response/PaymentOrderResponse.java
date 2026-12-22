@@ -6,7 +6,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
- * Đơn thanh toán. bank, transferContent, qrUrl chỉ có khi đơn còn PENDING.
+ * Đơn thanh toán. enrolled: học viên đã có quyền học khóa này, kể cả khi tiền về qua một đơn khác.
+ * bank, transferContent, qrUrl chỉ có khi đơn còn PENDING.
  */
 public record PaymentOrderResponse(
         String code,
@@ -15,6 +16,7 @@ public record PaymentOrderResponse(
         String courseSlug,
         BigDecimal amount,
         PaymentOrderStatus status,
+        boolean enrolled,
         Bank bank,
         String transferContent,
         String qrUrl,

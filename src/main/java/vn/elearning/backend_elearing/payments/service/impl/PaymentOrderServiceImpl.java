@@ -68,7 +68,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         if (pending.isPresent()) {
             PaymentOrder order = pending.get();
             if (now.isBefore(order.getExpiresAt())) {
-                return new CreatePaymentOrderResult(toResponse(order), false);
+                return new CreatePaymentOrderResult(toResponse(order, false), false);
             }
             // Đơn cũ quá hạn: đóng lại để index "1 đơn PENDING / người / khóa" nhận đơn mới
             order.setStatus(PaymentOrderStatus.EXPIRED);
@@ -87,7 +87,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         // Hai lần bấm cùng lúc: index "1 đơn PENDING" ném DataIntegrityViolationException,
         // controller gọi lại trong transaction mới để trả đơn request kia vừa tạo
         orderRepository.saveAndFlush(order);
-        return new CreatePaymentOrderResult(toResponse(order), true);
+        return new CreatePaymentOrderResult(toResponse(order, false), true);
     }
 
     @Override
@@ -95,7 +95,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     public PaymentOrderResponse getOrder(Long userId, String code) {
         PaymentOrder order = findOwnOrder(userId, code);
         expireIfDue(order);
-        return toResponse(order);
+        return toResponse(order, enrollmentRepository.existsByUserIdAndCourseId(userId, order.getCourse().getId()));
     }
 
     @Override
@@ -108,7 +108,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         }
         order.setStatus(PaymentOrderStatus.CANCELLED);
         orderRepository.save(order);
-        return toResponse(order);
+        return toResponse(order, enrollmentRepository.existsByUserIdAndCourseId(userId, order.getCourse().getId()));
     }
 
     private PaymentOrder findOwnOrder(Long userId, String code) {
@@ -139,7 +139,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         throw new IllegalStateException("Không sinh được mã đơn thanh toán duy nhất");
     }
 
-    private PaymentOrderResponse toResponse(PaymentOrder order) {
+    private PaymentOrderResponse toResponse(PaymentOrder order, boolean enrolled) {
         Course course = order.getCourse();
         BigDecimal amount = order.getAmount().setScale(0, RoundingMode.CEILING);
         boolean pending = order.getStatus() == PaymentOrderStatus.PENDING;
@@ -150,6 +150,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 course.getSlug(),
                 amount,
                 order.getStatus(),
+                enrolled,
                 pending ? new PaymentOrderResponse.Bank(sepay.bankCode(), sepay.bankAccount(), sepay.accountName()) : null,
                 pending ? order.getCode() : null,
                 pending ? qrUrl(amount, order.getCode()) : null,
