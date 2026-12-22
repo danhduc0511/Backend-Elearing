@@ -69,4 +69,8 @@ public class Course extends BaseEntity {
     @OrderBy("id ASC")
     @Builder.Default
     private List<Chapter> chapters = new ArrayList<>();
+
+    public boolean isTaughtBy(Long userId) {
+        return userId != null && teacher != null && userId.equals(teacher.getId());
+    }
 }

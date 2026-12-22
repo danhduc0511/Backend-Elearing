@@ -80,6 +80,20 @@ class CommentServiceImplNotificationTest {
     }
 
     @Test
+    void courseTeacherDeletesStudentCommentButOtherTeacherCannot() {
+        post.addCourse(vn.elearning.backend_elearing.course.entity.Course.builder()
+                .id(3L).teacher(User.builder().id(7L).build()).build());
+        Comment comment = Comment.builder().id(70L).user(parentOwner).post(post).content("x").build();
+        when(commentRepository.findById(70L)).thenReturn(Optional.of(comment));
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                vn.elearning.backend_elearing.comon.exception.AppException.class, () -> service.deleteComment(8L, 70L));
+        verify(commentRepository, never()).delete(any());
+        service.deleteComment(7L, 70L);
+        verify(commentRepository).delete(comment);
+    }
+
+    @Test
     void replyOnPost_notifiesParentOwnerNotPostOwner() {
         Comment parent = Comment.builder().id(70L).user(parentOwner).post(post).content("x").build();
         when(commentRepository.findById(70L)).thenReturn(Optional.of(parent));

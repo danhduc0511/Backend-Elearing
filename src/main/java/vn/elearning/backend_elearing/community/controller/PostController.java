@@ -3,6 +3,7 @@ package vn.elearning.backend_elearing.community.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.community.dto.request.CreatePostRequest;
+import vn.elearning.backend_elearing.community.dto.request.PinPostRequest;
 import vn.elearning.backend_elearing.community.dto.request.UpdatePostRequest;
 import vn.elearning.backend_elearing.community.dto.response.PostResponse;
 import vn.elearning.backend_elearing.community.service.PostService;
@@ -62,6 +64,37 @@ public class PostController {
             @RequestParam(defaultValue = "desc") String direction) {
         return ApiResponse.success("Lấy danh sách bài viết theo khóa học thành công",
                 postService.getPostsByCourseId(courseId, getViewerId(jwt), page, size, sortBy, direction));
+    }
+
+    @GetMapping("/teaching")
+    @Operation(summary = "Get posts in courses taught by the authenticated teacher")
+    public ApiResponse<PageResponse<PostResponse>> getTeachingPosts(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) @Positive Long courseId,
+            @RequestParam(defaultValue = "false") boolean needsAnswer,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
+        return ApiResponse.success("Lấy bài viết trong khóa mình dạy thành công",
+                postService.getTeachingPosts(getUserId(jwt), courseId, needsAnswer, page, size));
+    }
+
+    @GetMapping("/{postId}")
+    @Operation(summary = "Get a post")
+    public ApiResponse<PostResponse> getPost(
+            @PathVariable("postId") @Positive Long postId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Lấy bài viết thành công",
+                postService.getPost(postId, getViewerId(jwt)));
+    }
+
+    @PutMapping("/{postId}/pin")
+    @Operation(summary = "Pin or unpin a post (course teacher only)")
+    public ApiResponse<PostResponse> pinPost(
+            @PathVariable("postId") @Positive Long postId,
+            @Valid @RequestBody PinPostRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Cập nhật ghim bài viết thành công",
+                postService.pinPost(getUserId(jwt), postId, request.pinned()));
     }
 
     @PutMapping("/{postId}")

@@ -19,7 +19,7 @@ public final class NotificationParams {
     public static final String POST_ID = "postId";
     public static final String LESSON_ID = "lessonId";
     public static final String COMMENT_ID = "commentId";
-    /** Đoạn đầu nội dung bình luận, tối đa 100 ký tự. */
+    /** Đoạn đầu nội dung bình luận hoặc tiêu đề bài viết, tối đa 100 ký tự. */
     public static final String SNIPPET = "snippet";
     /** Tiêu đề, nội dung thông báo giảng viên gửi (COURSE_ANNOUNCEMENT). */
     public static final String TITLE = "title";
@@ -29,6 +29,16 @@ public final class NotificationParams {
     /** Số sao học viên vừa đánh giá, 1–5 (COURSE_RATED). */
     public static final String STARS = "stars";
 
+    /** Tên enum UserRole của người nhận, để chọn đường dẫn FE đúng khu vực (COMMENT_REPLY). */
+    public static final String RECIPIENT_ROLE = "recipientRole";
+
     private NotificationParams() {
+    }
+
+    /** Rút gọn nội dung về một dòng, tối đa 100 ký tự. */
+    public static String snippet(String content) {
+        if (content == null) return null;
+        String s = content.strip().replaceAll("\\s+", " ");
+        return s.length() <= 100 ? s : s.substring(0, 99) + "…";
     }
 }

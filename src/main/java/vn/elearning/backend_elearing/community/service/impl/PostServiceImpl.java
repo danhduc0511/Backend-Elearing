@@ -25,6 +25,9 @@ import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.repository.CourseRepository;
 import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
+import vn.elearning.backend_elearing.notification.dto.NotificationParams;
+import vn.elearning.backend_elearing.notification.enums.NotificationType;
+import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
@@ -42,6 +45,8 @@ public class PostServiceImpl implements PostService {
     private static final Set<String> SORT_FIELDS =
             Set.of("id", "createdAt", "updatedAt", "isPinned");
 
+    private static final Sort PINNED_FIRST = Sort.by("isPinned").descending();
+
     private final UserRepository userRepository;
     private final PostRepository postRepository;
     private final HashtagRepository hashtagRepository;
@@ -50,6 +55,7 @@ public class PostServiceImpl implements PostService {
     private final UpvoteRepository upvoteRepository;
     private final CommentRepository commentRepository;
     private final SavedPostRepository savedPostRepository;
+    private final NotificationPublisher notificationPublisher;
 
     @Override
     @Transactional
@@ -68,13 +74,72 @@ public class PostServiceImpl implements PostService {
                 .title(request.title())
                 .content(request.content())
                 .linkUrl(request.linkUrl())
-                .isPinned(Boolean.TRUE.equals(request.isPinned()))
+                // Chỉ giảng viên của khóa được ghim; người khác gửi cờ ghim thì bỏ qua
+                .isPinned(Boolean.TRUE.equals(request.isPinned())
+                        && courses.stream().anyMatch(course -> course.isTaughtBy(userId)))
                 .build();
         courses.forEach(post::addCourse);
         hashtags.forEach(post::addHashtag);
         postRepository.save(post);
+        notifyTeachers(post, courses);
         // Bài mới: chưa có vote/bình luận/lưu
-        return toPostResponse(post, 0, 0, false, false);
+        return toPostResponse(post, 0, 0, false, false, userId);
+    }
+
+    // Báo giảng viên của các khóa có bài mới; mỗi giảng viên một lần, không báo chính người đăng
+    private void notifyTeachers(Post post, List<Course> courses) {
+        Set<Long> notified = new HashSet<>();
+        notified.add(post.getUser().getId());
+        for (Course course : courses) {
+            User teacher = course.getTeacher();
+            if (teacher == null || !notified.add(teacher.getId())) {
+                continue;
+            }
+            Map<String, String> params = new HashMap<>();
+            params.put(NotificationParams.ACTOR_NAME, post.getUser().getFullName());
+            params.put(NotificationParams.COURSE_TITLE, course.getTitle());
+            params.put(NotificationParams.POST_ID, post.getId() == null ? null : String.valueOf(post.getId()));
+            String text = post.getTitle() == null || post.getTitle().isBlank() ? post.getContent() : post.getTitle();
+            params.put(NotificationParams.SNIPPET, NotificationParams.snippet(text));
+            notificationPublisher.publish(NotificationType.COMMUNITY_POST, teacher.getId(), params);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<PostResponse> getTeachingPosts(
+            Long teacherId, Long courseId, boolean needsAnswer, int page, int size) {
+        Sort newest = Sort.by("createdAt", "id").descending();
+        Pageable pageable = PageRequest.of(page - 1, size, needsAnswer ? newest : PINNED_FIRST.and(newest));
+        Page<Long> ids = postRepository.findTeachingPostIds(teacherId, courseId, needsAnswer, pageable);
+        List<Post> posts = ids.isEmpty() ? List.of()
+                : postRepository.findAllWithAssociationsByIdIn(ids.getContent(),
+                        PageRequest.of(0, size, pageable.getSort())).getContent();
+        return PageResponse.<PostResponse>builder()
+                .content(toPostResponses(posts, teacherId))
+                .page(page)
+                .size(size)
+                .totalElements(ids.getTotalElements())
+                .totalPages(ids.getTotalPages())
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PostResponse getPost(Long postId, Long viewerId) {
+        return toPostResponses(List.of(findPost(postId)), viewerId).get(0);
+    }
+
+    @Override
+    @Transactional
+    public PostResponse pinPost(Long teacherId, Long postId, boolean pinned) {
+        Post post = findPost(postId);
+        if (!post.isTaughtBy(teacherId)) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        post.setIsPinned(pinned);
+        postRepository.save(post);
+        return toPostResponses(List.of(post), teacherId).get(0);
     }
 
     @Override
@@ -82,6 +147,9 @@ public class PostServiceImpl implements PostService {
     public PageResponse<PostResponse> getPostsByCourseId(
             Long courseId, Long viewerId, int page, int size, String sortBy, String direction) {
         Pageable pageable = pageable(page, size, sortBy, direction);
+        if (!"isPinned".equals(sortBy)) {
+            pageable = PageRequest.of(pageable.getPageNumber(), size, PINNED_FIRST.and(pageable.getSort()));
+        }
         List<Long> postIds = postRepository.findPostIdByCourseId(courseId);
         return toPageResponse(postRepository.findAllWithAssociationsByIdIn(postIds, pageable), viewerId);
     }
@@ -94,7 +162,7 @@ public class PostServiceImpl implements PostService {
         if (request.title() != null) post.setTitle(request.title());
         if (request.content() != null) post.setContent(request.content());
         if (request.linkUrl() != null) post.setLinkUrl(request.linkUrl());
-        if (request.pinned() != null) post.setIsPinned(request.pinned());
+        if (request.pinned() != null && post.isTaughtBy(userId)) post.setIsPinned(request.pinned());
         //Cap nhat Hashtag (chỉ khi client gửi)
         if (request.hashtags() != null) {
             List<Hashtag> newHashtags = findHashtags(request.hashtags());
@@ -115,7 +183,18 @@ public class PostServiceImpl implements PostService {
     @Override
     @Transactional
     public void deletePost(Long userId, Long postId) {
-        postRepository.delete(findOwnedPost(userId, postId));
+        Post post = findPost(postId);
+        if (!Objects.equals(post.getUser().getId(), userId)) {
+            if (!post.isTaughtBy(userId)) {
+                throw new AppException(ErrorCode.FORBIDDEN);
+            }
+            post.getCourses().removeIf(postCourse -> postCourse.getCourse().isTaughtBy(userId));
+            if (!post.getCourses().isEmpty()) {
+                postRepository.save(post);
+                return;
+            }
+        }
+        postRepository.delete(post);
     }
 
     @Override
@@ -144,9 +223,13 @@ public class PostServiceImpl implements PostService {
         return PageRequest.of(Math.max(page - 1, 0), size, sort);
     }
 
-    private Post findOwnedPost(Long userId, Long postId) {
-        Post post = postRepository.findById(postId)
+    private Post findPost(Long postId) {
+        return postRepository.findById(postId)
                 .orElseThrow(() -> new AppException(ErrorCode.POST_NOT_FOUND));
+    }
+
+    private Post findOwnedPost(Long userId, Long postId) {
+        Post post = findPost(postId);
         if (!Objects.equals(post.getUser().getId(), userId)) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
@@ -174,9 +257,7 @@ public class PostServiceImpl implements PostService {
 
     // Giảng viên của khóa hoặc học viên đã đăng ký mới được đăng bài vào khóa
     private void requireCanPostTo(User user, Course course) {
-        boolean isCourseTeacher = course.getTeacher() != null
-                && Objects.equals(course.getTeacher().getId(), user.getId());
-        if (!isCourseTeacher && !enrollmentRepository.existsByUserIdAndCourseId(user.getId(), course.getId())) {
+        if (!course.isTaughtBy(user.getId()) && !enrollmentRepository.existsByUserIdAndCourseId(user.getId(), course.getId())) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
     }
@@ -208,7 +289,7 @@ public class PostServiceImpl implements PostService {
                         upvoteCounts.getOrDefault(post.getId(), 0L),
                         commentCounts.getOrDefault(post.getId(), 0L),
                         upvoted.contains(post.getId()),
-                        saved.contains(post.getId())))
+                        saved.contains(post.getId()), viewerId))
                 .toList();
     }
 
@@ -221,7 +302,7 @@ public class PostServiceImpl implements PostService {
     }
 
     private PostResponse toPostResponse(Post post, long upvoteCount, long commentCount,
-                                        boolean isUpvoted, boolean isSaved) {
+                                        boolean isUpvoted, boolean isSaved, Long viewerId) {
         return PostResponse.builder()
                 .id(post.getId())
                 .userId(post.getUser().getId())
@@ -246,6 +327,7 @@ public class PostServiceImpl implements PostService {
                 .commentCount(commentCount)
                 .isUpvoted(isUpvoted)
                 .isSaved(isSaved)
+                .canModerate(post.isTaughtBy(viewerId))
                 .build();
     }
 }

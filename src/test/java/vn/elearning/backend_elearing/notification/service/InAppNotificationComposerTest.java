@@ -61,6 +61,17 @@ class InAppNotificationComposerTest {
     }
 
     @Test
+    void teacherLinksOpenTeacherCommunity() {
+        assertThat(compose(NotificationType.COMMENT_REPLY, Map.of("postId", "50", "recipientRole", "TEACHER")).link())
+                .isEqualTo("/teacher/community?postId=50");
+
+        InAppContent post = compose(NotificationType.COMMUNITY_POST,
+                Map.of("actorName", "An", "courseTitle", "Java", "snippet", "Lỗi null", "postId", "50"));
+        assertThat(post.content()).isEqualTo("An đăng trong khóa \"Java\": Lỗi null");
+        assertThat(post.link()).isEqualTo("/teacher/community?postId=50");
+    }
+
+    @Test
     void roleChanged() {
         InAppContent c = compose(NotificationType.ROLE_CHANGED, Map.of("oldRole", "STUDENT", "newRole", "TEACHER"));
         assertThat(c.content()).isEqualTo("Vai trò của bạn đổi từ Học viên sang Giảng viên. Đăng nhập lại để dùng quyền mới.");

@@ -64,4 +64,9 @@ public class Post extends BaseEntity {
                 .build());
     }
 
+    // Người này có dạy một trong các khóa của bài không
+    public boolean isTaughtBy(Long userId) {
+        return userId != null && courses.stream().anyMatch(postCourse -> postCourse.getCourse().isTaughtBy(userId));
+    }
+
 }

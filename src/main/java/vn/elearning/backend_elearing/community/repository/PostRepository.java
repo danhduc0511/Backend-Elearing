@@ -28,6 +28,20 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     List<Long> findPostIdByUserId(@Param("userId") Long userId);
 
 
+    // Bài trong các khóa giảng viên dạy. needsAnswer: bài người khác đăng, giảng viên chưa bình luận
+    @Query("""
+            SELECT p.id FROM Post p
+            WHERE EXISTS (SELECT pc.id FROM PostCourse pc
+                          WHERE pc.post = p AND pc.course.teacher.id = :teacherId
+                            AND (:courseId IS NULL OR pc.course.id = :courseId))
+              AND (:needsAnswer = FALSE
+                   OR (p.user.id <> :teacherId
+                       AND NOT EXISTS (SELECT c.id FROM Comment c
+                                       WHERE c.post = p AND c.user.id = :teacherId)))
+            """)
+    Page<Long> findTeachingPostIds(@Param("teacherId") Long teacherId, @Param("courseId") Long courseId,
+                                   @Param("needsAnswer") boolean needsAnswer, Pageable pageable);
+
     @Query("SELECT p FROM Post p LEFT JOIN FETCH p.courses WHERE p.id IN :ids")
     List<Post> findAllWithCoursesByIdIn(@Param("ids") List<Long> ids);
 

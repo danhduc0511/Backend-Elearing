@@ -19,6 +19,8 @@ import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.repository.CourseRepository;
 import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
+import vn.elearning.backend_elearing.notification.enums.NotificationType;
+import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
@@ -32,9 +34,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PostServiceImplTest {
@@ -46,6 +51,7 @@ class PostServiceImplTest {
     private UpvoteRepository upvoteRepository;
     private CommentRepository commentRepository;
     private SavedPostRepository savedPostRepository;
+    private NotificationPublisher publisher;
     private PostServiceImpl service;
 
     private final User author = User.builder().id(42L).fullName("Student").avatarUrl("a.png").build();
@@ -62,8 +68,9 @@ class PostServiceImplTest {
         upvoteRepository = mock(UpvoteRepository.class);
         commentRepository = mock(CommentRepository.class);
         savedPostRepository = mock(SavedPostRepository.class);
+        publisher = mock(NotificationPublisher.class);
         service = new PostServiceImpl(userRepository, postRepository, hashtagRepository, courseRepository,
-                enrollmentRepository, upvoteRepository, commentRepository, savedPostRepository);
+                enrollmentRepository, upvoteRepository, commentRepository, savedPostRepository, publisher);
     }
 
     @Test
@@ -118,6 +125,8 @@ class PostServiceImplTest {
         assertEquals("Java", response.title());
         assertEquals(List.of(3L), response.courseId());
         verify(postRepository).save(any(Post.class));
+        verify(publisher).publish(eq(NotificationType.COMMUNITY_POST), eq(7L),
+                argThat(p -> "Student".equals(p.get("actorName")) && "Java".equals(p.get("snippet"))));
     }
 
     @Test
@@ -129,6 +138,7 @@ class PostServiceImplTest {
 
         verify(enrollmentRepository, never()).existsByUserIdAndCourseId(any(), any());
         verify(postRepository).save(any(Post.class));
+        verifyNoInteractions(publisher);
     }
 
     @Test
@@ -187,6 +197,78 @@ class PostServiceImplTest {
         service.deletePost(42L, 11L);
 
         verify(postRepository).delete(post);
+    }
+
+    @Test
+    void teacherOfTwoCoursesIsNotifiedOnce() {
+        Course second = Course.builder().id(4L).teacher(teacher).build();
+        when(userRepository.findById(42L)).thenReturn(Optional.of(author));
+        when(courseRepository.findAllById(Set.of(3L, 4L))).thenReturn(List.of(course, second));
+        when(enrollmentRepository.existsByUserIdAndCourseId(any(), any())).thenReturn(true);
+
+        service.createPost(new CreatePostRequest(null, "Nội dung", null, null, null, List.of(3L, 4L)), 42L);
+
+        verify(publisher).publish(eq(NotificationType.COMMUNITY_POST), eq(7L),
+                argThat(p -> "Nội dung".equals(p.get("snippet"))));
+    }
+
+    @Test
+    void onlyCourseTeacherPins() {
+        Post post = post(11L, author);
+        post.addCourse(course);
+        when(postRepository.findById(11L)).thenReturn(Optional.of(post));
+
+        PostResponse pinned = service.pinPost(7L, 11L, true);
+        assertTrue(pinned.isPinned());
+        assertTrue(pinned.canModerate());
+        assertFalse(service.pinPost(7L, 11L, false).isPinned());
+        assertEquals(ErrorCode.FORBIDDEN,
+                assertThrows(AppException.class, () -> service.pinPost(42L, 11L, true)).getErrorCode());
+        assertFalse(service.getPost(11L, 42L).canModerate());
+        assertFalse(service.getPost(11L, null).canModerate());
+    }
+
+    @Test
+    void studentPinFlagIsIgnoredButTeacherPinIsKept() {
+        CreatePostRequest pinned = new CreatePostRequest("Java", "x", null, true, null, List.of(3L));
+        when(userRepository.findById(42L)).thenReturn(Optional.of(author));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(teacher));
+        when(courseRepository.findAllById(Set.of(3L))).thenReturn(List.of(course));
+        when(enrollmentRepository.existsByUserIdAndCourseId(42L, 3L)).thenReturn(true);
+        assertFalse(service.createPost(pinned, 42L).isPinned());
+        assertTrue(service.createPost(pinned, 7L).isPinned());
+
+        Post post = post(11L, author);
+        post.addCourse(course);
+        when(postRepository.findById(11L)).thenReturn(Optional.of(post));
+        assertFalse(service.updatePost(42L, 11L,
+                new UpdatePostRequest(null, null, null, true, null, null)).isPinned());
+    }
+
+    @Test
+    void teacherDeletesStudentPost() {
+        Post post = post(11L, author);
+        post.addCourse(course);
+        when(postRepository.findById(11L)).thenReturn(Optional.of(post));
+
+        service.deletePost(7L, 11L);
+
+        verify(postRepository).delete(post);
+    }
+
+    @Test
+    void teacherOnlyRemovesSharedPostFromOwnCourse() {
+        Course other = Course.builder().id(4L).teacher(User.builder().id(8L).build()).build();
+        Post post = post(11L, author);
+        post.addCourse(course);
+        post.addCourse(other);
+        when(postRepository.findById(11L)).thenReturn(Optional.of(post));
+
+        service.deletePost(7L, 11L);
+
+        verify(postRepository, never()).delete(any());
+        assertEquals(1, post.getCourses().size());
+        assertEquals(4L, post.getCourses().iterator().next().getCourse().getId());
     }
 
     @Test

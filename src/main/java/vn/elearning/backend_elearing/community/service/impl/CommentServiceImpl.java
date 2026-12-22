@@ -94,6 +94,9 @@ public class CommentServiceImpl implements CommentService {
         Map<String, String> params = new HashMap<>();
         params.put(NotificationParams.ACTOR_NAME, actor.getFullName());
         params.put(NotificationParams.COMMENT_ID, comment.getId() == null ? null : String.valueOf(comment.getId()));
+        if (recipient.getRole() != null) {
+            params.put(NotificationParams.RECIPIENT_ROLE, recipient.getRole().name());
+        }
         if (comment.getPost() != null) {
             params.put(NotificationParams.POST_ID, String.valueOf(comment.getPost().getId()));
         }
@@ -103,14 +106,8 @@ public class CommentServiceImpl implements CommentService {
                     ? null : comment.getLesson().getChapter().getCourse().getId();
             params.put(NotificationParams.COURSE_ID, courseId == null ? null : String.valueOf(courseId));
         }
-        params.put(NotificationParams.SNIPPET, snippet(comment.getContent()));
+        params.put(NotificationParams.SNIPPET, NotificationParams.snippet(comment.getContent()));
         notificationPublisher.publish(NotificationType.COMMENT_REPLY, recipient.getId(), params);
-    }
-
-    private static String snippet(String content) {
-        if (content == null) return null;
-        String s = content.strip().replaceAll("\\s+", " ");
-        return s.length() <= 100 ? s : s.substring(0, 99) + "…";
     }
 
     //Lay comment theo : postId, lessonId, commentId
@@ -174,7 +171,9 @@ public class CommentServiceImpl implements CommentService {
     public void deleteComment(Long userId, Long commentId){
         Comment comment = commentRepository.findById(commentId)
                 .orElseThrow(() -> new AppException(ErrorCode.COMMENT_NOT_FOUND));
-        if (!Objects.equals(comment.getUser().getId(), userId)) {
+        // Tác giả, hoặc giảng viên của khóa có bài viết
+        boolean taught = comment.getPost() != null && comment.getPost().isTaughtBy(userId);
+        if (!taught && !Objects.equals(comment.getUser().getId(), userId)) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
         // Trả lời bên dưới bị xóa theo (ON DELETE CASCADE ở DB)

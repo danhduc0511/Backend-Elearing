@@ -55,6 +55,10 @@ public class InAppNotificationComposer {
                     orDefault(m.param(NotificationParams.STUDENT_NAME), "Một học viên") + " đánh giá "
                             + orDefault(m.param(NotificationParams.STARS), "") + " sao khóa " + course + ".",
                     courseId == null ? null : path("/teacher/courses/", courseId) + "/reviews");
+            case COMMUNITY_POST -> of("Bài thảo luận mới",
+                    orDefault(m.param(NotificationParams.ACTOR_NAME), "Một học viên") + " đăng trong khóa " + course
+                            + ": " + orDefault(m.param(NotificationParams.SNIPPET), ""),
+                    postLink(m.param(NotificationParams.POST_ID), true));
             case ACCOUNT_LOCKED -> Optional.empty();
         };
     }
@@ -63,7 +67,7 @@ public class InAppNotificationComposer {
     private static String commentLink(NotificationMessage m) {
         String postId = m.param(NotificationParams.POST_ID);
         if (postId != null) {
-            return "/community?postId=" + encode(postId);
+            return postLink(postId, "TEACHER".equals(m.param(NotificationParams.RECIPIENT_ROLE)));
         }
         String lessonId = m.param(NotificationParams.LESSON_ID);
         String courseId = m.param(NotificationParams.COURSE_ID);
@@ -71,6 +75,11 @@ public class InAppNotificationComposer {
             return "/learn/" + encode(courseId) + "/" + encode(lessonId);
         }
         return null;
+    }
+
+    // Giảng viên mở trang Cộng đồng trong khu Giảng viên
+    private static String postLink(String postId, boolean teacher) {
+        return postId == null ? null : (teacher ? "/teacher" : "") + "/community?postId=" + encode(postId);
     }
 
     // Thiếu lessonId thì mở trang học của khóa

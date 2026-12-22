@@ -22,6 +22,7 @@ public record PostResponse(
         long upvoteCount,
         long commentCount,
         boolean isUpvoted,
-        boolean isSaved
+        boolean isSaved,
+        boolean canModerate // người xem dạy khóa của bài: được ghim, xóa bài và bình luận
 ) {
 }
