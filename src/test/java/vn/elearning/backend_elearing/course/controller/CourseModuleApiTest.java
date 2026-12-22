@@ -324,11 +324,20 @@ class CourseModuleApiTest {
     }
 
     @Test
-    void enrollsUsingJwtIdentityAndReturnsConsistentCreatedCode() throws Exception {
+    void enrollsFreeCourseUsingJwtIdentityAndReturnsConsistentCreatedCode() throws Exception {
+        course.setPrice(BigDecimal.ZERO);
         mvc.perform(authorized(post("/api/v1/enrollments")).content("{\"courseId\":7,\"userId\":99}"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.data.userId").value(42))
-                .andExpect(jsonPath("$.data.pricePaid").value(199000.0))
+                .andExpect(jsonPath("$.data.pricePaid").value(0))
                 .andExpect(jsonPath("$.code").value(201));
+    }
+
+    @Test
+    void paidCourseCannotBeEnrolledWithoutPayment() throws Exception {
+        mvc.perform(authorized(post("/api/v1/enrollments")).content("{\"courseId\":7}"))
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.code").value(9601));
+        verify(enrollments, never()).save(any());
     }
 
     @Test

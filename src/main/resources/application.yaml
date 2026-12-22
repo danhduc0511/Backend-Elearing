@@ -24,6 +24,16 @@ code-runner:
     JAVASCRIPT: { piston: javascript, version: "20.11.1", file: main.js,   name: "JavaScript (Node 20)" }
     SQL:        { piston: sqlite3,    version: "3.36.0",  file: main.sql,  name: "SQL (SQLite 3)" }
 
+# Thanh toán chuyển khoản qua SePay (package payments); khóa và tài khoản đọc từ .env
+sepay:
+  api-key: ${SEPAY_API_KEY:}
+  bank-account: ${SEPAY_BANK_ACCOUNT:}
+  bank-code: ${SEPAY_BANK_CODE:}
+  account-name: ${SEPAY_ACCOUNT_NAME:}
+  qr-base-url: https://qr.sepay.vn/img
+  code-prefix: EDU
+  order-ttl: 15m
+
 # Thông báo trong app + email (package notification)
 notification:
   # Tắt thì không tạo listener RabbitMQ (test không có RabbitMQ)

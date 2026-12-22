@@ -20,6 +20,7 @@ import vn.elearning.backend_elearing.notification.dto.NotificationParams;
 import vn.elearning.backend_elearing.notification.enums.NotificationType;
 import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,20 +55,34 @@ public class EnrollServiceImpl implements EnrollService {
             throw new AppException(ErrorCode.ALREADY_ENROLLED);
         }
 
-        //5.Tạo enrollment
-        Enrollment enrollment = Enrollment.builder()
-                .userId(user)
-                .courseId(course)
-                .pricePaid(course.getPrice())
-                .status(EnrollmentStatus.ACTIVE)
-                .build();
-        Enrollment savedEnrollment = enrollmentRepository.save(enrollment);
+        //5.Khóa có phí phải đi qua đơn thanh toán (POST /payments/orders)
+        if (course.getPrice() != null && course.getPrice().compareTo(BigDecimal.ZERO) > 0) {
+            throw new AppException(ErrorCode.PAYMENT_REQUIRED);
+        }
 
-        //6.Báo học viên và giảng viên (gửi sau khi commit)
-        notifyEnrolled(user, course);
+        //6.Tạo enrollment, báo học viên và giảng viên (gửi sau khi commit)
+        Enrollment savedEnrollment = createEnrollment(user, course, course.getPrice());
 
         //7.Chuyển sang DTO
         return toEnrollmentResponse(savedEnrollment);
+    }
+
+    @Override
+    @Transactional
+    public Enrollment enrollPaid(User student, Course course, BigDecimal pricePaid) {
+        return createEnrollment(student, course, pricePaid);
+    }
+
+    private Enrollment createEnrollment(User user, Course course, BigDecimal pricePaid) {
+        Enrollment enrollment = Enrollment.builder()
+                .userId(user)
+                .courseId(course)
+                .pricePaid(pricePaid)
+                .status(EnrollmentStatus.ACTIVE)
+                .build();
+        Enrollment savedEnrollment = enrollmentRepository.save(enrollment);
+        notifyEnrolled(user, course);
+        return savedEnrollment;
     }
 
     private void notifyEnrolled(User student, Course course) {

@@ -90,6 +90,12 @@ public enum ErrorCode {
     ADMIN_CATEGORY_IN_USE(9003, "Danh mục đang có khóa học hoặc bài viết, không thể xóa", HttpStatus.CONFLICT),
 
     NOTIFICATION_NOT_FOUND(9500, "Không tìm thấy thông báo", HttpStatus.NOT_FOUND),
+
+    PAYMENT_ORDER_NOT_FOUND(9600, "Không tìm thấy đơn thanh toán", HttpStatus.NOT_FOUND),
+    PAYMENT_REQUIRED(9601, "Khóa học có phí, vui lòng thanh toán để đăng ký", HttpStatus.PAYMENT_REQUIRED),
+    PAYMENT_COURSE_FREE(9602, "Khóa học miễn phí, không cần thanh toán", HttpStatus.BAD_REQUEST),
+    PAYMENT_ORDER_NOT_PENDING(9603, "Đơn thanh toán không còn ở trạng thái chờ", HttpStatus.CONFLICT),
+    PAYMENT_WEBHOOK_UNAUTHORIZED(9604, "Webhook thanh toán không hợp lệ", HttpStatus.UNAUTHORIZED),
     ;
     private final int code;
     private final String message;

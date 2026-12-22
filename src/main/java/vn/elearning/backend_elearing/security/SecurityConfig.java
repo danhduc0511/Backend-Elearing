@@ -86,6 +86,8 @@ public class SecurityConfig {
                                         "/api/v1/auth/refresh",
                                         "/api/v1/users/create"
                                 ).permitAll()
+                                // SePay gọi webhook từ máy chủ của họ, không có JWT; controller tự kiểm tra header "Apikey"
+                                .requestMatchers(HttpMethod.POST, "/api/v1/payments/sepay/webhook").permitAll()
                                 // Toàn bộ API quản trị chỉ dành cho tài khoản ADMIN; vai trò khác nhận 403.
                                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                                 // Trợ lý AI tìm khóa học chỉ dành cho học viên

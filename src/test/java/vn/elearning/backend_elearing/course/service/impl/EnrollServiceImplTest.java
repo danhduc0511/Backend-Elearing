@@ -51,8 +51,8 @@ class EnrollServiceImplTest {
     private final EnrollCourseRequest request = new EnrollCourseRequest(3L);
 
     @ParameterizedTest
-    @ValueSource(strings = {"0.00", "199000.00"})
-    void createsActiveEnrollmentWithCurrentCoursePrice(String price) {
+    @ValueSource(strings = {"0.00", "0"})
+    void createsActiveEnrollmentForFreeCourse(String price) {
         course.setPrice(new BigDecimal(price));
         givenUserAndCourse();
         Instant enrolledAt = Instant.parse("2026-11-13T08:00:00Z");
@@ -118,6 +118,31 @@ class EnrollServiceImplTest {
         verify(enrollmentRepository, never()).save(any(Enrollment.class));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"199000.00", "0.01"})
+    void rejectsPaidCourseWithoutPayment(String price) {
+        course.setPrice(new BigDecimal(price));
+        givenUserAndCourse();
+
+        assertError(ErrorCode.PAYMENT_REQUIRED);
+
+        verify(enrollmentRepository, never()).save(any(Enrollment.class));
+        verifyNoInteractions(notificationPublisher);
+    }
+
+    @Test
+    void enrollPaidCreatesActiveEnrollmentWithAmountPaid() {
+        when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Enrollment enrollment = service.enrollPaid(user, course, new BigDecimal("199000"));
+
+        assertSame(user, enrollment.getUserId());
+        assertSame(course, enrollment.getCourseId());
+        assertEquals(0, new BigDecimal("199000.00").compareTo(enrollment.getPricePaid()));
+        assertEquals(EnrollmentStatus.ACTIVE, enrollment.getStatus());
+        verify(notificationPublisher).publish(eq(vn.elearning.backend_elearing.notification.enums.NotificationType.COURSE_ENROLLED), eq(7L), any());
+    }
+
     private void givenUserAndCourse() {
         when(userRepository.findById(7L)).thenReturn(Optional.of(user));
         when(courseRepository.findById(3L)).thenReturn(Optional.of(course));
@@ -135,10 +160,9 @@ class EnrollServiceImplTest {
         User teacher = User.builder().id(20L).fullName("Giang Vien").build();
         course.setTeacher(teacher);
         user.setFullName("Hoc Vien");
-        givenUserAndCourse();
         when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.enrollCourse(7L, request);
+        service.enrollPaid(user, course, new BigDecimal("199000"));
 
         java.util.Map<String, String> params = java.util.Map.of(
                 "courseId", "3", "courseSlug", "java-basic", "courseTitle", "Java",
@@ -150,6 +174,7 @@ class EnrollServiceImplTest {
     @Test
     void teacherEnrollingOwnCourseGetsNoNewStudentNotice() {
         course.setTeacher(user);
+        course.setPrice(BigDecimal.ZERO);
         givenUserAndCourse();
         when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
