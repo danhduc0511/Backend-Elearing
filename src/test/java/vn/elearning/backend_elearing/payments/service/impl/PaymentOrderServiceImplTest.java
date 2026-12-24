@@ -66,7 +66,7 @@ class PaymentOrderServiceImplTest {
         when(courseRepository.findById(COURSE_ID)).thenReturn(Optional.of(course));
         when(orderRepository.findByUserAndCourseAndStatus(STUDENT_ID, COURSE_ID, PaymentOrderStatus.PENDING))
                 .thenReturn(Optional.empty());
-        when(orderRepository.saveAndFlush(any(PaymentOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(orderRepository.save(any(PaymentOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     // ---------- tạo đơn ----------
@@ -107,7 +107,7 @@ class PaymentOrderServiceImplTest {
 
         assertThat(result.created()).isFalse();
         assertThat(result.order().code()).isEqualTo("EDUAAAA2222");
-        verify(orderRepository, never()).saveAndFlush(any());
+        verify(orderRepository, never()).save(any());
     }
 
     @Test
@@ -121,7 +121,8 @@ class PaymentOrderServiceImplTest {
         assertThat(old.getStatus()).isEqualTo(PaymentOrderStatus.EXPIRED);
         assertThat(result.created()).isTrue();
         assertThat(result.order().code()).isNotEqualTo("EDUAAAA2222");
-        verify(orderRepository, times(2)).saveAndFlush(any());
+        verify(orderRepository).saveAndFlush(old);
+        verify(orderRepository).save(any(PaymentOrder.class));
     }
 
     @ParameterizedTest
@@ -130,7 +131,7 @@ class PaymentOrderServiceImplTest {
         course.setPrice(new BigDecimal(price));
 
         assertError(() -> service.createOrder(STUDENT_ID, COURSE_ID), ErrorCode.PAYMENT_COURSE_FREE);
-        verify(orderRepository, never()).saveAndFlush(any());
+        verify(orderRepository, never()).save(any());
     }
 
     @ParameterizedTest
@@ -146,7 +147,7 @@ class PaymentOrderServiceImplTest {
         when(enrollmentRepository.existsByUserIdAndCourseId(STUDENT_ID, COURSE_ID)).thenReturn(true);
 
         assertError(() -> service.createOrder(STUDENT_ID, COURSE_ID), ErrorCode.ALREADY_ENROLLED);
-        verify(orderRepository, never()).saveAndFlush(any());
+        verify(orderRepository, never()).save(any());
     }
 
     @Test
@@ -158,7 +159,7 @@ class PaymentOrderServiceImplTest {
 
     @Test
     void createOrder_concurrentDoubleClick_uniqueViolationReachesController() {
-        when(orderRepository.saveAndFlush(any(PaymentOrder.class)))
+        when(orderRepository.save(any(PaymentOrder.class)))
                 .thenThrow(new DataIntegrityViolationException("uq_payment_orders_pending"));
 
         // Controller bắt lỗi này và gọi lại trong transaction mới

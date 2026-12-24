@@ -61,8 +61,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
                 .categoryType(request.categoryType() != null ? request.categoryType() : CategoryType.COURSE)
                 .featured(Boolean.TRUE.equals(request.featured()))
                 .build();
-        // flush để có createdAt/updatedAt trong kết quả trả về
-        Category saved = categoryRepository.saveAndFlush(category);
+        Category saved = categoryRepository.save(category);
         auditLogService.record(AuditAction.CATEGORY_CREATED, AuditTargetType.CATEGORY, saved.getId(), saved.getTitle());
         return toResponse(saved, 0L, 0L);
     }
@@ -76,8 +75,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
         category.setTitle(request.title().strip());
         category.setDescription(normalizeDescription(request.description()));
         category.setFeatured(request.featured());
-        // flush để @LastModifiedDate cập nhật updatedAt trước khi trả về
-        Category saved = categoryRepository.saveAndFlush(category);
+        Category saved = categoryRepository.save(category);
         auditLogService.record(AuditAction.CATEGORY_UPDATED, AuditTargetType.CATEGORY, categoryId, saved.getTitle());
 
         return toResponse(saved,

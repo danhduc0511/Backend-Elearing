@@ -118,7 +118,7 @@ public class CourseRatingServiceImpl implements CourseRatingService {
 
         CourseRating rating;
         try {
-            rating = ratingRepository.saveAndFlush(CourseRating.builder()
+            rating = ratingRepository.save(CourseRating.builder()
                     .course(course)
                     .user(user)
                     .stars(request.stars())
@@ -151,7 +151,7 @@ public class CourseRatingServiceImpl implements CourseRatingService {
                 .orElseThrow(() -> new AppException(ErrorCode.RATING_NOT_FOUND));
         rating.setStars(request.stars());
         rating.setComment(clean(request.comment()));
-        return RatingResponse.from(ratingRepository.saveAndFlush(rating));
+        return RatingResponse.from(ratingRepository.save(rating));
     }
 
     @Override
@@ -171,7 +171,7 @@ public class CourseRatingServiceImpl implements CourseRatingService {
         CourseRating rating = findRatingForTeacher(courseId, ratingId, teacherId);
         rating.setReply(request.content().strip());
         rating.setRepliedAt(Instant.now(clock));
-        return RatingResponse.from(ratingRepository.saveAndFlush(rating));
+        return RatingResponse.from(ratingRepository.save(rating));
     }
 
     @Override

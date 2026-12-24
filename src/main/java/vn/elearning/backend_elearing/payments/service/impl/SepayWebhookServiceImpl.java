@@ -66,7 +66,7 @@ public class SepayWebhookServiceImpl implements SepayWebhookService {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
         // 1. SePay gửi lại giao dịch đã ghi nhận: bỏ qua. Hai request trùng cùng lúc thì
-        //    UNIQUE(sepay_id) chặn ở saveAndFlush bên dưới, cả transaction kia bị hoàn tác.
+        //    UNIQUE(sepay_id) chặn ở save bên dưới (khóa IDENTITY nên INSERT chạy ngay), cả transaction kia bị hoàn tác.
         if (transactionRepository.existsBySepayId(request.id())) {
             return null;
         }
@@ -153,7 +153,7 @@ public class SepayWebhookServiceImpl implements SepayWebhookService {
     private SepayTransactionResult save(SepayTransaction transaction, SepayTransactionResult result, String reason) {
         transaction.setResult(result);
         transaction.setReason(reason);
-        transactionRepository.saveAndFlush(transaction);
+        transactionRepository.save(transaction);
         return result;
     }
 

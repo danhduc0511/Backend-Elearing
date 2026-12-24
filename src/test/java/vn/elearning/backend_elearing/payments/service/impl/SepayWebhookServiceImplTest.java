@@ -62,7 +62,7 @@ class SepayWebhookServiceImplTest {
                 .amount(new BigDecimal("499000.00")).status(PaymentOrderStatus.PENDING)
                 .expiresAt(NOW.plusSeconds(600)).build();
         when(orderRepository.findByCodeForUpdate(CODE)).thenReturn(Optional.of(order));
-        when(transactionRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(transactionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     private SepayWebhookServiceImpl newService(String apiKey) {
@@ -79,7 +79,7 @@ class SepayWebhookServiceImplTest {
 
     private SepayTransaction savedTransaction() {
         ArgumentCaptor<SepayTransaction> captor = ArgumentCaptor.forClass(SepayTransaction.class);
-        verify(transactionRepository).saveAndFlush(captor.capture());
+        verify(transactionRepository).save(captor.capture());
         return captor.getValue();
     }
 
@@ -234,7 +234,7 @@ class SepayWebhookServiceImplTest {
         when(transactionRepository.existsBySepayId(92704L)).thenReturn(true);
 
         assertThat(service.handle(incoming(92704, CODE, "499000"), "{}")).isNull();
-        verify(transactionRepository, never()).saveAndFlush(any());
+        verify(transactionRepository, never()).save(any());
         verifyNoInteractions(orderRepository, enrollService);
     }
 

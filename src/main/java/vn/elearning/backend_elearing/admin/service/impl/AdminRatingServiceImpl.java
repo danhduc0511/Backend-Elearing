@@ -48,7 +48,7 @@ public class AdminRatingServiceImpl implements AdminRatingService {
                 .orElseThrow(() -> new AppException(ErrorCode.RATING_NOT_FOUND));
         if (rating.isHidden() != hidden) {
             rating.setHidden(hidden);
-            ratingRepository.saveAndFlush(rating);
+            ratingRepository.save(rating);
             auditLogService.record(hidden ? AuditAction.RATING_HIDDEN : AuditAction.RATING_SHOWN,
                     AuditTargetType.RATING, rating.getId(),
                     rating.getUser().getFullName() + " · " + rating.getStars() + " sao · " + rating.getCourse().getTitle());

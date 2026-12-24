@@ -70,7 +70,8 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             if (now.isBefore(order.getExpiresAt())) {
                 return new CreatePaymentOrderResult(toResponse(order, false), false);
             }
-            // Đơn cũ quá hạn: đóng lại để index "1 đơn PENDING / người / khóa" nhận đơn mới
+            // Đơn cũ quá hạn: đóng lại để index "1 đơn PENDING / người / khóa" nhận đơn mới.
+            // Phải flush: UPDATE này cần chạy trước INSERT đơn mới, nếu không sẽ vướng index đó
             order.setStatus(PaymentOrderStatus.EXPIRED);
             orderRepository.saveAndFlush(order);
         }
@@ -86,7 +87,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 .build();
         // Hai lần bấm cùng lúc: index "1 đơn PENDING" ném DataIntegrityViolationException,
         // controller gọi lại trong transaction mới để trả đơn request kia vừa tạo
-        orderRepository.saveAndFlush(order);
+        orderRepository.save(order);
         return new CreatePaymentOrderResult(toResponse(order, false), true);
     }
 

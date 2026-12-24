@@ -131,7 +131,7 @@ public class QuestionBankServiceImpl implements QuestionBankService {
         questionMapper.updateEntity(question, data, request.difficulty(), request.tag());
         question.setLesson(findLessonOfCourse(request.lessonId(), question.getCourse().getId()));
 
-        Question saved = questionRepository.saveAndFlush(question);
+        Question saved = questionRepository.save(question);
         return questionMapper.toBankResponse(saved, countExercises(List.of(saved)).getOrDefault(questionId, 0L));
     }
 

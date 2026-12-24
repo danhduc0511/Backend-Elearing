@@ -40,7 +40,7 @@ class AdminRatingServiceImplTest {
         user.setFullName("Hoàng Gia Bảo");
         Course course = Course.builder().id(10L).title("Spring Boot").build();
         rating = CourseRating.builder().id(7L).course(course).user(user).stars(1).comment("Quảng cáo").build();
-        when(ratingRepository.saveAndFlush(any(CourseRating.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(ratingRepository.save(any(CourseRating.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test
@@ -69,7 +69,7 @@ class AdminRatingServiceImplTest {
 
         service.setHidden(7L, false);
 
-        verify(ratingRepository, never()).saveAndFlush(any());
+        verify(ratingRepository, never()).save(any());
         verifyNoInteractions(auditLogService);
     }
 

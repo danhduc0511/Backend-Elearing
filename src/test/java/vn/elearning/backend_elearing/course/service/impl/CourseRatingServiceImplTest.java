@@ -75,7 +75,7 @@ class CourseRatingServiceImplTest {
                 .courseStaus(CourseStaus.PUBLISHED).teacher(teacher).build();
         when(courseRepository.findById(COURSE_ID)).thenReturn(Optional.of(course));
         when(userRepository.findById(STUDENT_ID)).thenReturn(Optional.of(student));
-        when(ratingRepository.saveAndFlush(any(CourseRating.class))).thenAnswer(inv -> {
+        when(ratingRepository.save(any(CourseRating.class))).thenAnswer(inv -> {
             CourseRating r = inv.getArgument(0);
             if (r.getId() == null) r.setId(99L);
             return r;
@@ -124,7 +124,7 @@ class CourseRatingServiceImplTest {
         assertThatThrownBy(() -> service.create(COURSE_ID, STUDENT_ID, new RatingRequest(5, null)))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.RATING_NOT_ENROLLED);
-        verify(ratingRepository, never()).saveAndFlush(any());
+        verify(ratingRepository, never()).save(any());
         verifyNoInteractions(publisher);
     }
 
@@ -154,7 +154,7 @@ class CourseRatingServiceImplTest {
     @Test
     void create_concurrentDuplicate_mapsUniqueViolationToConflict() {
         enrolled(EnrollmentStatus.ACTIVE);
-        when(ratingRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("uq"));
+        when(ratingRepository.save(any())).thenThrow(new DataIntegrityViolationException("uq"));
 
         assertThatThrownBy(() -> service.create(COURSE_ID, STUDENT_ID, new RatingRequest(5, null)))
                 .extracting("errorCode").isEqualTo(ErrorCode.RATING_ALREADY_EXISTS);

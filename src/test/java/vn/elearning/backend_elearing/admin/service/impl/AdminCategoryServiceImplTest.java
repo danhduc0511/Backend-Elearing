@@ -45,7 +45,7 @@ class AdminCategoryServiceImplTest {
         articleRepository = mock(ArticleRepository.class);
         auditLogService = mock(AuditLogService.class);
         service = new AdminCategoryServiceImpl(categoryRepository, courseRepository, articleRepository, auditLogService);
-        when(categoryRepository.saveAndFlush(any(Category.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(categoryRepository.save(any(Category.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private static Category category(long id, String title, CategoryType type) {
@@ -103,7 +103,7 @@ class AdminCategoryServiceImplTest {
                 new CreateCategoryRequest("  Ghi chú Java  ", "  Mẹo hay  ", CategoryType.NOTE, true));
 
         ArgumentCaptor<Category> saved = ArgumentCaptor.forClass(Category.class);
-        verify(categoryRepository).saveAndFlush(saved.capture());
+        verify(categoryRepository).save(saved.capture());
         assertThat(saved.getValue().getId()).isNull();
         assertThat(saved.getValue().getTitle()).isEqualTo("Ghi chú Java");
         assertThat(saved.getValue().getDescription()).isEqualTo("Mẹo hay");
@@ -120,7 +120,7 @@ class AdminCategoryServiceImplTest {
         service.create(new CreateCategoryRequest("Blockchain", "   ", null, null));
 
         ArgumentCaptor<Category> saved = ArgumentCaptor.forClass(Category.class);
-        verify(categoryRepository).saveAndFlush(saved.capture());
+        verify(categoryRepository).save(saved.capture());
         assertThat(saved.getValue().getCategoryType()).isEqualTo(CategoryType.COURSE);
         assertThat(saved.getValue().isFeatured()).isFalse();
         assertThat(saved.getValue().getDescription()).isNull();
@@ -140,7 +140,7 @@ class AdminCategoryServiceImplTest {
         assertThat(category.getTitle()).isEqualTo("Lập trình Java");
         assertThat(category.getDescription()).isEqualTo("Khóa Java");
         assertThat(category.isFeatured()).isTrue();
-        verify(categoryRepository).saveAndFlush(category);
+        verify(categoryRepository).save(category);
         assertThat(result.title()).isEqualTo("Lập trình Java");
         assertThat(result.featured()).isTrue();
         assertThat(result.coursesCount()).isEqualTo(3L);
@@ -164,7 +164,7 @@ class AdminCategoryServiceImplTest {
 
         assertErrorCode(() -> service.update(9L, new UpdateCategoryRequest("X", null, false)),
                 ErrorCode.CATEGORY_NOT_FOUND);
-        verify(categoryRepository, never()).saveAndFlush(any());
+        verify(categoryRepository, never()).save(any());
     }
 
     // ---------- delete ----------

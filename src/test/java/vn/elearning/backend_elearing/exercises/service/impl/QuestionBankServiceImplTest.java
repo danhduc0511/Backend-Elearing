@@ -103,7 +103,6 @@ class QuestionBankServiceImplTest {
             question.setId(100L);
             return question;
         });
-        lenient().when(questionRepository.saveAndFlush(any(Question.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
@@ -237,7 +236,7 @@ class QuestionBankServiceImplTest {
                 new UpdateBankQuestionRequest(null, Difficulty.EASY, null, singleChoice("y")), TEACHER_ID));
 
         assertEquals(ErrorCode.QUESTION_IN_USE, exception.getErrorCode());
-        verify(questionRepository, never()).saveAndFlush(any());
+        verify(questionRepository, never()).save(any());
     }
 
     @Test
@@ -418,7 +417,7 @@ class QuestionBankServiceImplTest {
                 new UpdateBankQuestionRequest(41L, Difficulty.EASY, null, singleChoice("y")), TEACHER_ID));
 
         assertEquals(ErrorCode.QUESTION_LESSON_NOT_IN_COURSE, exception.getErrorCode());
-        verify(questionRepository, never()).saveAndFlush(any());
+        verify(questionRepository, never()).save(any());
     }
 
     @Test
