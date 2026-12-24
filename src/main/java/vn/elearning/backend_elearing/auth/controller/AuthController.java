@@ -17,9 +17,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.elearning.backend_elearing.auth.dto.ChangePasswordRequest;
+import vn.elearning.backend_elearing.auth.dto.ForgotPasswordRequest;
 import vn.elearning.backend_elearing.auth.dto.LoginRequest;
 import vn.elearning.backend_elearing.auth.dto.LoginResponse;
+import vn.elearning.backend_elearing.auth.dto.ResetPasswordRequest;
+import vn.elearning.backend_elearing.auth.dto.VerifyOtpRequest;
+import vn.elearning.backend_elearing.auth.dto.VerifyOtpResponse;
 import vn.elearning.backend_elearing.auth.service.AuthService;
+import vn.elearning.backend_elearing.auth.service.PasswordResetService;
 import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
@@ -35,6 +40,8 @@ public class AuthController {
     private static final String REFRESH_TOKEN_COOKIE_PATH = "/api/v1/auth";
 
     private final AuthService authService;
+
+    private final PasswordResetService passwordResetService;
 
     @Value("${jwt.refresh-token-expiration}")
     private long refreshTokenExpirationDays;
@@ -82,6 +89,28 @@ public class AuthController {
         authService.changePassword(Long.valueOf(jwt.getSubject()), request);
         addCookie(servletResponse, clearRefreshTokenCookie());
         return ApiResponse.success("Đổi mật khẩu thành công. Vui lòng đăng nhập lại!", null);
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "Send a password reset OTP; the response is the same whether or not the email exists")
+    public ApiResponse<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        passwordResetService.sendOtp(request);
+        return ApiResponse.success("Nếu email đã đăng ký, mã OTP sẽ được gửi đến hộp thư của bạn", null);
+    }
+
+    @PostMapping("/verify-otp")
+    @Operation(summary = "Verify the password reset OTP and get a one-time reset token")
+    public ApiResponse<VerifyOtpResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
+        return ApiResponse.success("Xác thực OTP thành công", passwordResetService.verifyOtp(request));
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "Set a new password using the reset token")
+    public ApiResponse<Void> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request, HttpServletResponse servletResponse) {
+        passwordResetService.resetPassword(request);
+        addCookie(servletResponse, clearRefreshTokenCookie());
+        return ApiResponse.success("Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại!", null);
     }
 
     // Gắn cookie vào header Set-Cookie; body vẫn là ApiResponse như các API khác.

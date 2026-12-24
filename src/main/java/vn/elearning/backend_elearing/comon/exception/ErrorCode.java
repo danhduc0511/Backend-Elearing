@@ -21,6 +21,10 @@ public enum ErrorCode {
     TOKEN_GENERATION_FAILED(1011, "Không thể tạo token xác thực", HttpStatus.INTERNAL_SERVER_ERROR),
     INVALID_REFRESH_TOKEN(1012, "Refresh token không hợp lệ hoặc đã hết hạn", HttpStatus.UNAUTHORIZED),
     TOO_MANY_REQUESTS(1013, "Bạn gửi yêu cầu quá nhanh, vui lòng thử lại sau ít giây", HttpStatus.TOO_MANY_REQUESTS),
+    OTP_REQUEST_TOO_SOON(1014, "Bạn yêu cầu mã OTP quá nhiều, vui lòng thử lại sau", HttpStatus.TOO_MANY_REQUESTS),
+    INVALID_OTP(1015, "Mã OTP không đúng hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
+    INVALID_RESET_TOKEN(1016, "Phiên đặt lại mật khẩu không hợp lệ hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
+    PASSWORD_CONFIRM_NOT_MATCH(1017, "Mật khẩu xác nhận không khớp", HttpStatus.BAD_REQUEST),
 
     CATEGORY_NOT_FOUND(2000, "Không tìm thấy danh mục", HttpStatus.NOT_FOUND),
     COURSE_SLUG_CONFLICT(2001, "Đường dẫn khóa học đã tồn tại, vui lòng thử lại", HttpStatus.CONFLICT),

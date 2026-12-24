@@ -78,12 +78,15 @@ public class SecurityConfig {
                                         "/swagger-ui.html", "/swagger-ui/**",
                                         "/api-docs", "/api-docs/**"
                                 ).permitAll()
-                                // Chỉ đăng nhập, đăng ký và làm mới token (xác thực bằng cookie refresh token)
+                                // Chỉ đăng nhập, đăng ký, quên mật khẩu và làm mới token (xác thực bằng cookie refresh token)
                                 // không cần access token; mọi API còn lại bắt buộc Bearer token.
                                 .requestMatchers(
                                         HttpMethod.POST,
                                         "/api/v1/auth/login",
                                         "/api/v1/auth/refresh",
+                                        "/api/v1/auth/forgot-password",
+                                        "/api/v1/auth/verify-otp",
+                                        "/api/v1/auth/reset-password",
                                         "/api/v1/users/create"
                                 ).permitAll()
                                 // SePay gọi webhook từ máy chủ của họ, không có JWT; controller tự kiểm tra header "Apikey"

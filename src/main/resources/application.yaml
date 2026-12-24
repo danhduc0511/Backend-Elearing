@@ -59,6 +59,15 @@ rate-limit:
         - POST /api/v1/auth/login
         - POST /api/v1/auth/refresh
         - POST /api/v1/users/create
+    - name: password-reset
+      by: IP
+      capacity: 10
+      refill-tokens: 1
+      refill-period: 12s
+      paths:
+        - POST /api/v1/auth/forgot-password
+        - POST /api/v1/auth/verify-otp
+        - POST /api/v1/auth/reset-password
     - name: ai
       by: USER
       capacity: 5

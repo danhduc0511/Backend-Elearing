@@ -36,6 +36,9 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import vn.elearning.backend_elearing.auth.dto.LoginResponse;
 import vn.elearning.backend_elearing.auth.entity.Token;
 import vn.elearning.backend_elearing.auth.repository.TokenRepository;
+import vn.elearning.backend_elearing.auth.dto.VerifyOtpRequest;
+import vn.elearning.backend_elearing.auth.dto.VerifyOtpResponse;
+import vn.elearning.backend_elearing.auth.service.PasswordResetService;
 import vn.elearning.backend_elearing.auth.service.impl.AuthServiceImpl;
 import vn.elearning.backend_elearing.auth.service.impl.JwtServiceImpl;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
@@ -123,6 +126,40 @@ class AuthControllerTest {
     @AfterEach
     void tearDown() {
         if (context != null) context.close();
+    }
+
+    @Test
+    void passwordResetFlowWorksWithoutAccessToken() throws Exception {
+        PasswordResetService service = context.getBean(PasswordResetService.class);
+        when(service.verifyOtp(new VerifyOtpRequest(EMAIL, "012345")))
+                .thenReturn(new VerifyOtpResponse("reset-token", 600));
+
+        mockMvc.perform(post("/api/v1/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + EMAIL + "\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/auth/verify-otp").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + EMAIL + "\",\"otp\":\"012345\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resetToken").value("reset-token"))
+                .andExpect(jsonPath("$.data.expiresInSeconds").value(600));
+        mockMvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"resetToken\":\"reset-token\",\"newPassword\":\"" + NEW_PASSWORD
+                                + "\",\"confirmPassword\":\"" + NEW_PASSWORD + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Set-Cookie", containsString("Max-Age=0")));
+    }
+
+    @Test
+    void passwordResetRejectsInvalidInput() throws Exception {
+        Map<String, String> requests = Map.of(
+                "forgot-password", "{\"email\":\"not-an-email\"}",
+                "verify-otp", "{\"email\":\"" + EMAIL + "\",\"otp\":\"12a\"}",
+                "reset-password", "{\"resetToken\":\"t\",\"newPassword\":\"12345\",\"confirmPassword\":\"12345\"}");
+        for (Map.Entry<String, String> request : requests.entrySet()) {
+            mockMvc.perform(post("/api/v1/auth/" + request.getKey()).contentType(MediaType.APPLICATION_JSON)
+                    .content(request.getValue())).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(context.getBean(PasswordResetService.class));
     }
 
     @ParameterizedTest
@@ -527,6 +564,11 @@ class AuthControllerTest {
         @Bean
         TokenRepository tokenRepository() {
             return mock(TokenRepository.class);
+        }
+
+        @Bean
+        PasswordResetService passwordResetService() {
+            return mock(PasswordResetService.class);
         }
 
         @Bean
