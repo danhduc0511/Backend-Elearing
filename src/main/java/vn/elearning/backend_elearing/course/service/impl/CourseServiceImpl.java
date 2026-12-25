@@ -43,6 +43,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -80,6 +81,8 @@ public class CourseServiceImpl implements CourseService {
                 .title(title)
                 .slug(generateSlug(title))
                 .description(request.description())
+                .prerequisites(cleanItems(request.prerequisites()))
+                .whatYouWillLearn(cleanItems(request.whatYouWillLearn()))
                 .price(request.price())
                 .durationHours(0)
                 .courseLevel(request.courseLevel())
@@ -119,6 +122,14 @@ public class CourseServiceImpl implements CourseService {
 
         if (request.description() != null) {
             course.setDescription(request.description());
+        }
+
+        if (request.prerequisites() != null) {
+            course.setPrerequisites(cleanItems(request.prerequisites()));
+        }
+
+        if (request.whatYouWillLearn() != null) {
+            course.setWhatYouWillLearn(cleanItems(request.whatYouWillLearn()));
         }
 
         if (request.price() != null) {
@@ -202,6 +213,19 @@ public class CourseServiceImpl implements CourseService {
                 courseRatingService.getStats(List.of(course.getId())).get(course.getId()));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public CourseDetailResponse getMyCourse(Long courseId, Long userId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+        if (!course.isTaughtBy(userId)) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+
+        return toCourseDetailResponse(course, lessonsByChapter(courseId),
+                courseRatingService.getStats(List.of(courseId)).get(courseId));
+    }
+
     // Bài học của khóa, nhóm theo chương, giữ thứ tự chương → bài
     private Map<Long, List<LessonResponse>> lessonsByChapter(Long courseId) {
         return lessonRepository.findOrderedByCourseIds(List.of(courseId)).stream()
@@ -283,6 +307,18 @@ public class CourseServiceImpl implements CourseService {
     }
 
 
+    // Gọn khoảng trắng và bỏ ý trống trong danh sách giảng viên nhập
+    private static List<String> cleanItems(List<String> items) {
+        if (items == null) {
+            return List.of();
+        }
+        return items.stream()
+                .filter(Objects::nonNull)
+                .map(item -> item.strip().replaceAll("\\s+", " "))
+                .filter(item -> !item.isEmpty())
+                .toList();
+    }
+
     private String generateSlug(String title) {
         String prefix = Normalizer.normalize(title.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "")
@@ -326,6 +362,8 @@ public class CourseServiceImpl implements CourseService {
                 .title(course.getTitle())
                 .slug(course.getSlug())
                 .description(course.getDescription())
+                .prerequisites(course.getPrerequisites())
+                .whatYouWillLearn(course.getWhatYouWillLearn())
                 .price(course.getPrice())
                 .durationHours(course.getDurationHours())
                 .courseLevel(course.getCourseLevel())
@@ -347,6 +385,8 @@ public class CourseServiceImpl implements CourseService {
                 .title(course.getTitle())
                 .slug(course.getSlug())
                 .description(course.getDescription())
+                .prerequisites(course.getPrerequisites())
+                .whatYouWillLearn(course.getWhatYouWillLearn())
                 .price(course.getPrice())
                 .durationHours(String.valueOf(course.getDurationHours()))
                 .courseLevel(course.getCourseLevel())

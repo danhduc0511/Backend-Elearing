@@ -13,5 +13,7 @@ public interface CourseService {
     String softDeleteCourse(Long courseId, Long userId);
     PageResponse<CourseDetailResponse> getAllCourse(int page, int size, String sortBy, String direction);
     CourseDetailResponse getCourseBySlug(String slug);
+    // Chi tiết khóa ở mọi trạng thái, chỉ chủ khóa đọc được (trang biên tập)
+    CourseDetailResponse getMyCourse(Long courseId, Long userId);
     PageResponse<TeacherCourseSummaryResponse> getMyCourses(Long userId, int page, int size, String sortBy, String direction);
 }

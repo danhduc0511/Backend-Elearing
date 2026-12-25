@@ -1,5 +1,7 @@
 package vn.elearning.backend_elearing.course.repository.spec;
 
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
@@ -10,6 +12,7 @@ import vn.elearning.backend_elearing.course.enums.CourseStaus;
 import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -38,7 +41,7 @@ public final class CourseSearchSpecs {
                                                   BigDecimal maxPrice, Specification<Course> enrollment) {
         return Specification.allOf(Stream.of(
                         published(), keywordLike(keyword), categoryEquals(categoryId),
-                        levelEquals(level), priceAtMost(maxPrice), enrollment)
+                        levelEquals(level), priceAtMost(maxPrice), enrollment, titleMatchesFirst(keyword))
                 .filter(Objects::nonNull)
                 .toList());
     }
@@ -47,27 +50,56 @@ public final class CourseSearchSpecs {
         return (root, query, cb) -> cb.equal(root.get("courseStaus"), CourseStaus.PUBLISHED);
     }
 
-    // Khớp khi có ít nhất một từ (từ 2 ký tự) nằm trong tên, mô tả hoặc tên danh mục, không phân biệt hoa thường.
+    // Khớp khi có ít nhất một từ (từ 2 ký tự) nằm trong tên, mô tả, kết quả đạt được hoặc tên danh mục, không phân biệt
+    // hoa thường. Không tìm trong yêu cầu đầu vào: "java" sẽ ra cả khóa đòi hỏi biết Java chứ không dạy Java.
     // Nới thay vì bắt đủ mọi từ: model hay gửi từ khóa chung ("lập trình") chỉ có ở tên danh mục
     static Specification<Course> keywordLike(String keyword) {
-        if (keyword == null || keyword.isBlank()) {
+        List<String> patterns = likePatterns(keyword);
+        if (patterns.isEmpty()) {
             return null;
         }
-        List<String> words = Arrays.stream(keyword.trim().toLowerCase(Locale.ROOT).split("\\s+"))
+        return (root, query, cb) -> {
+            // lower() của PostgreSQL không nhận jsonb nên phải đổi sang chuỗi trước
+            Expression<String> outcomes = cb.function("jsonb_pretty", String.class, root.get("whatYouWillLearn"));
+            return cb.or(patterns.stream()
+                    .map(p -> cb.or(
+                            cb.like(cb.lower(root.get("title")), p, '\\'),
+                            cb.like(cb.lower(root.get("description")), p, '\\'),
+                            cb.like(cb.lower(outcomes), p, '\\'),
+                            cb.like(cb.lower(root.get("category").get("title")), p, '\\')))
+                    .toArray(Predicate[]::new));
+        };
+    }
+
+    // Chỉ sắp xếp, không lọc: khóa có nhiều từ khóa trong tên hơn đứng trước, sau đó đến khóa mới nhất.
+    // Pageable phải không có sort, nếu không Spring Data ghi đè thứ tự này
+    private static Specification<Course> titleMatchesFirst(String keyword) {
+        List<String> patterns = likePatterns(keyword);
+        return (root, query, cb) -> {
+            List<Order> orders = new ArrayList<>();
+            patterns.stream()
+                    .<Expression<Integer>>map(p -> cb.<Integer>selectCase()
+                            .when(cb.like(cb.lower(root.get("title")), p, '\\'), 1)
+                            .otherwise(0))
+                    .reduce(cb::sum)
+                    .ifPresent(matches -> orders.add(cb.desc(matches)));
+            orders.add(cb.desc(root.get("createdAt")));
+            orders.add(cb.desc(root.get("id")));
+            query.orderBy(orders);
+            return cb.conjunction();
+        };
+    }
+
+    private static List<String> likePatterns(String keyword) {
+        if (keyword == null) {
+            return List.of();
+        }
+        return Arrays.stream(keyword.trim().toLowerCase(Locale.ROOT).split("\\s+"))
                 .filter(w -> w.length() >= 2)
                 .distinct()
                 .limit(5)
-                .toList();
-        if (words.isEmpty()) {
-            return null;
-        }
-        return (root, query, cb) -> cb.or(words.stream()
                 .map(w -> "%" + escapeLike(w) + "%")
-                .map(p -> cb.or(
-                        cb.like(cb.lower(root.get("title")), p, '\\'),
-                        cb.like(cb.lower(root.get("description")), p, '\\'),
-                        cb.like(cb.lower(root.get("category").get("title")), p, '\\')))
-                .toArray(Predicate[]::new));
+                .toList();
     }
 
     private static Specification<Course> categoryEquals(Long categoryId) {

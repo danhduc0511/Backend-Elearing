@@ -11,6 +11,7 @@ import vn.elearning.backend_elearing.course.enums.CourseLevel;
 import vn.elearning.backend_elearing.course.enums.CourseType;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Builder
 public record UpdateCourseRequest(
@@ -20,6 +21,13 @@ public record UpdateCourseRequest(
 
         @Size(max = 255, message = "Description must not exceed 255 characters")
         String description,
+
+        // null: giữ nguyên, danh sách rỗng: xóa hết
+        @Size(max = 8, message = "Prerequisites must not exceed 8 items")
+        List<@Size(max = 150, message = "Each prerequisite must not exceed 150 characters") String> prerequisites,
+
+        @Size(max = 8, message = "Learning outcomes must not exceed 8 items")
+        List<@Size(max = 150, message = "Each learning outcome must not exceed 150 characters") String> whatYouWillLearn,
 
         @PositiveOrZero(message = "Price must be greater than or equal to 0")
         @Digits(integer = 10, fraction = 2, message = "Price must have at most 10 integer digits and 2 decimal places")

@@ -2,6 +2,8 @@ package vn.elearning.backend_elearing.course.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import vn.elearning.backend_elearing.comon.entity.BaseEntity;
 import vn.elearning.backend_elearing.course.enums.CourseLevel;
 import vn.elearning.backend_elearing.course.enums.CourseStaus;
@@ -35,6 +37,18 @@ public class Course extends BaseEntity {
 
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
+
+    // Yêu cầu đầu vào; rỗng nghĩa là giảng viên chưa khai
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "prerequisites", nullable = false, columnDefinition = "jsonb")
+    @Builder.Default
+    private List<String> prerequisites = new ArrayList<>();
+
+    // Kết quả đạt được sau khóa học; rỗng nghĩa là giảng viên chưa khai
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "what_you_will_learn", nullable = false, columnDefinition = "jsonb")
+    @Builder.Default
+    private List<String> whatYouWillLearn = new ArrayList<>();
 
     @Column(name = "price", nullable = false, precision = 12, scale = 2)
     private BigDecimal price;

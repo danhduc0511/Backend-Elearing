@@ -14,6 +14,8 @@ public record CourseDetailResponse(
         String title,
         String slug,
         String description,
+        List<String> prerequisites,
+        List<String> whatYouWillLearn,
         BigDecimal price,
         int durationHours,
         CourseLevel courseLevel,

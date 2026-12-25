@@ -12,6 +12,7 @@ import vn.elearning.backend_elearing.course.enums.CourseType;
 import vn.elearning.backend_elearing.course.enums.CourseLevel;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Builder
 public record CreateCourseRequest(
@@ -21,6 +22,12 @@ public record CreateCourseRequest(
 
         @Size(max = 255, message = "Description must not exceed 255 characters")
         String description,
+
+        @Size(max = 8, message = "Prerequisites must not exceed 8 items")
+        List<@Size(max = 150, message = "Each prerequisite must not exceed 150 characters") String> prerequisites,
+
+        @Size(max = 8, message = "Learning outcomes must not exceed 8 items")
+        List<@Size(max = 150, message = "Each learning outcome must not exceed 150 characters") String> whatYouWillLearn,
 
         @NotNull(message = "Price is required")
         @PositiveOrZero(message = "Price must be greater than or equal to 0")

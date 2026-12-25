@@ -5,7 +5,6 @@ import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import vn.elearning.backend_elearing.ai.dto.response.CourseAssistantAnswer;
 import vn.elearning.backend_elearing.course.entity.Course;
@@ -36,13 +35,16 @@ public class CourseAssistantTools {
     static final int MAX_RESULTS = 10;
     static final int MAX_ALREADY_ENROLLED = 5;
     static final int MAX_DESCRIPTION = 200;
+    static final int MAX_LIST_ITEMS = 5;
+    static final int MAX_LIST_ITEM_LENGTH = 100;
 
     private final CourseRepository courseRepository;
     private final CategoryRepository categoryRepository;
     private final EnrollmentRepository enrollmentRepository;
 
     public record CourseHit(Long id, String title, String description, CourseLevel level, BigDecimal price,
-                            String categoryName, String teacherName, int durationHours) {
+                            String categoryName, String teacherName, int durationHours,
+                            List<String> whatYouWillLearn, List<String> prerequisites) {
     }
 
     // courses: khóa chưa đăng ký để đề xuất; alreadyEnrolled: tên khóa khớp bộ lọc mà học viên đã đăng ký
@@ -56,11 +58,12 @@ public class CourseAssistantTools {
                                  EnrollmentStatus status) {
     }
 
-    @Tool(description = "Tìm khóa học đã xuất bản. courses: khóa học viên chưa đăng ký, tối đa 10, mới nhất trước. "
+    @Tool(description = "Tìm khóa học đã xuất bản. courses: khóa học viên chưa đăng ký, tối đa 10, khớp tên trước rồi đến mới nhất. "
+            + "whatYouWillLearn: học xong làm được gì; prerequisites: cần biết gì trước; rỗng là giảng viên chưa khai. "
             + "alreadyEnrolled: tên khóa khớp cùng điều kiện mà học viên đã đăng ký. "
             + "Mọi tham số đều không bắt buộc; bỏ trống để không lọc theo tham số đó.")
     public SearchResult searchCourses(
-            @ToolParam(required = false, description = "Từ khóa ngắn, 1-2 từ chính (vd: python, sql, spring), tìm trong tên, mô tả và danh mục; khớp khi có một từ trùng") String keyword,
+            @ToolParam(required = false, description = "Từ khóa ngắn, 1-2 từ chính (vd: python, sql, spring), tìm trong tên, mô tả, kết quả đạt được và danh mục; khớp khi có một từ trùng") String keyword,
             @ToolParam(required = false, description = "Id danh mục lấy từ listCategories") Long categoryId,
             @ToolParam(required = false, description = "Cấp độ: BEGINNER, INTERMEDIATE hoặc ADVANCED") CourseLevel level,
             @ToolParam(required = false, description = "Giá tối đa (VND)") BigDecimal maxPrice,
@@ -68,13 +71,12 @@ public class CourseAssistantTools {
             ToolContext toolContext) {
         BigDecimal priceCap = Boolean.TRUE.equals(freeOnly) ? BigDecimal.ZERO : maxPrice;
         Long userId = userId(toolContext);
-        Sort newestFirst = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
         var spec = CourseSearchSpecs.publishedMatching(keyword, categoryId, level, priceCap, userId);
-        List<CourseHit> hits = courseRepository.findAll(spec, PageRequest.of(0, MAX_RESULTS, newestFirst))
+        List<CourseHit> hits = courseRepository.findAll(spec, PageRequest.of(0, MAX_RESULTS))
                 .stream().map(CourseAssistantTools::toHit).toList();
         var enrolledSpec = CourseSearchSpecs.publishedMatchingEnrolledBy(keyword, categoryId, level, priceCap, userId);
         List<String> alreadyEnrolled = courseRepository
-                .findAll(enrolledSpec, PageRequest.of(0, MAX_ALREADY_ENROLLED, newestFirst))
+                .findAll(enrolledSpec, PageRequest.of(0, MAX_ALREADY_ENROLLED))
                 .stream().map(Course::getTitle).toList();
         // Ghi lại khóa đã tìm được trong lượt này để service dùng khi phải chuyển câu trả lời chữ thường sang JSON
         if (toolContext.getContext().get(FOUND_COURSES) instanceof Collection<?> found) {
@@ -121,8 +123,9 @@ public class CourseAssistantTools {
     }
 
     private static CourseHit toHit(Course c) {
-        return new CourseHit(c.getId(), c.getTitle(), shorten(c.getDescription()), c.getCourseLevel(), c.getPrice(),
-                c.getCategory().getTitle(), c.getTeacher().getFullName(), c.getDurationHours());
+        return new CourseHit(c.getId(), c.getTitle(), shorten(c.getDescription(), MAX_DESCRIPTION), c.getCourseLevel(), c.getPrice(),
+                c.getCategory().getTitle(), c.getTeacher().getFullName(), c.getDurationHours(),
+                shortenItems(c.getWhatYouWillLearn()), shortenItems(c.getPrerequisites()));
     }
 
     private static EnrolledCourse toEnrolled(Enrollment e) {
@@ -131,10 +134,18 @@ public class CourseAssistantTools {
                 e.getStatus());
     }
 
-    private static String shorten(String text) {
-        if (text == null || text.length() <= MAX_DESCRIPTION) {
+    // Giới hạn số ý và độ dài mỗi ý để không tốn token
+    private static List<String> shortenItems(List<String> items) {
+        return items.stream()
+                .limit(MAX_LIST_ITEMS)
+                .map(item -> shorten(item, MAX_LIST_ITEM_LENGTH))
+                .toList();
+    }
+
+    private static String shorten(String text, int maxLength) {
+        if (text == null || text.length() <= maxLength) {
             return text;
         }
-        return text.substring(0, MAX_DESCRIPTION) + "…";
+        return text.substring(0, maxLength) + "…";
     }
 }

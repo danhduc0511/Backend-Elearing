@@ -83,6 +83,16 @@ public class CourseController {
         return ApiResponse.success("Lấy chi tiết khóa học thành công", courseService.getCourseBySlug(slug));
     }
 
+    @GetMapping("/{id}")
+    @Operation(summary = "Get details of a course owned by the authenticated teacher, in any status")
+    public ApiResponse<CourseDetailResponse> getMyCourse(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") @Positive Long id
+    ) {
+        Long userId = getUserId(jwt);
+        return ApiResponse.success("Lấy khóa học của giảng viên thành công", courseService.getMyCourse(id, userId));
+    }
+
     @PutMapping("/{id}")
     @Operation(summary = "Update a course owned by the authenticated user")
     public ApiResponse<CourseDetailResponse> updateCourse(

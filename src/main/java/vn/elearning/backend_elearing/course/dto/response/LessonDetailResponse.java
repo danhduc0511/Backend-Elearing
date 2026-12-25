@@ -6,6 +6,7 @@ import vn.elearning.backend_elearing.course.enums.LessonType;
 public record LessonDetailResponse(
         String id,
         String name,
+        String description,
         String markdownContent,
         String videoKey,
         Boolean isFree,

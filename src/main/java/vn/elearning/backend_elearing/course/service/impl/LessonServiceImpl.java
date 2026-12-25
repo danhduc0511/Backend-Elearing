@@ -185,6 +185,7 @@ public class LessonServiceImpl implements LessonService {
         return LessonDetailResponse.builder()
                 .id(lesson.getId().toString())
                 .name(lesson.getLessonName())
+                .description(lesson.getDescription())
                 .markdownContent(canAccess ? lesson.getMarkdownContent() : null)
                 .videoKey(canAccess ? lesson.getVideoKey() : null)
                 .isFree(lesson.getIsFree())

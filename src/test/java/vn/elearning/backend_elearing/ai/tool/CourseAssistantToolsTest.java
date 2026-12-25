@@ -6,7 +6,6 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import vn.elearning.backend_elearing.course.entity.Category;
 import vn.elearning.backend_elearing.course.entity.Course;
@@ -49,7 +48,7 @@ class CourseAssistantToolsTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void searchCourses_mapsHitsAndLimitsToTenNewestFirst() {
+    void searchCourses_mapsHitsAndLimitsToTen() {
         Course course = course(1L, "Java cơ bản", "x".repeat(300));
         stubSearch(List.of(course), List.of());
 
@@ -68,7 +67,22 @@ class CourseAssistantToolsTest {
         verify(courseRepository, times(2)).findAll(any(Specification.class), page.capture());
         Pageable suggestions = page.getAllValues().getFirst();
         assertEquals(CourseAssistantTools.MAX_RESULTS, suggestions.getPageSize());
-        assertEquals(Sort.Direction.DESC, suggestions.getSort().getOrderFor("createdAt").getDirection());
+        // Thứ tự nằm trong Specification; Pageable có sort sẽ ghi đè
+        assertTrue(suggestions.getSort().isUnsorted());
+    }
+
+    @Test
+    void searchCourses_returnsOutcomesAndPrerequisitesShortened() {
+        Course course = course(1L, "Java cơ bản", null);
+        course.setWhatYouWillLearn(List.of("a", "b", "c", "d", "e", "f"));
+        course.setPrerequisites(List.of("x".repeat(150)));
+        stubSearch(List.of(course), List.of());
+
+        CourseAssistantTools.CourseHit hit =
+                tools.searchCourses("java", null, null, null, null, CONTEXT).courses().getFirst();
+
+        assertEquals(List.of("a", "b", "c", "d", "e"), hit.whatYouWillLearn());
+        assertEquals("x".repeat(CourseAssistantTools.MAX_LIST_ITEM_LENGTH) + "…", hit.prerequisites().getFirst());
     }
 
     @Test
