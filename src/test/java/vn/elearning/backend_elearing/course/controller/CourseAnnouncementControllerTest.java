@@ -16,6 +16,7 @@ import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.exception.GlobalExceptionHandler;
 import vn.elearning.backend_elearing.course.dto.request.CreateAnnouncementRequest;
 import vn.elearning.backend_elearing.course.dto.response.AnnouncementResponse;
+import vn.elearning.backend_elearing.course.dto.response.StudyReminderResponse;
 import vn.elearning.backend_elearing.course.service.CourseAnnouncementService;
 
 import java.time.Instant;
@@ -86,6 +87,20 @@ class CourseAnnouncementControllerTest {
                         .content("{\"title\":\"Lịch thi\",\"content\":\"x\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(2009));
+    }
+
+    @Test
+    void remind_returnsTimeAndMaps409() throws Exception {
+        when(service.remind(10L, TEACHER_ID, 21L))
+                .thenReturn(new StudyReminderResponse(21L, Instant.parse("2026-12-25T02:00:00Z")))
+                .thenThrow(new AppException(ErrorCode.REMINDER_ALREADY_SENT));
+
+        mockMvc.perform(post("/api/v1/courses/10/students/21/reminders"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.studentId").value(21));
+        mockMvc.perform(post("/api/v1/courses/10/students/21/reminders"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(2011));
     }
 
     @Test

@@ -10,8 +10,10 @@ import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.dto.request.CreateAnnouncementRequest;
 import vn.elearning.backend_elearing.course.dto.response.AnnouncementResponse;
+import vn.elearning.backend_elearing.course.dto.response.StudyReminderResponse;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.entity.CourseAnnouncement;
+import vn.elearning.backend_elearing.course.entity.Enrollment;
 import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
 import vn.elearning.backend_elearing.course.repository.CourseAnnouncementRepository;
 import vn.elearning.backend_elearing.course.repository.CourseRepository;
@@ -21,6 +23,10 @@ import vn.elearning.backend_elearing.notification.dto.NotificationParams;
 import vn.elearning.backend_elearing.notification.enums.NotificationType;
 import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,11 +36,13 @@ import java.util.Map;
 public class CourseAnnouncementServiceImpl implements CourseAnnouncementService {
 
     static final int MAX_PAGE_SIZE = 50;
+    private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final CourseAnnouncementRepository announcementRepository;
     private final NotificationPublisher notificationPublisher;
+    private final Clock clock;
 
     @Override
     @Transactional
@@ -77,6 +85,31 @@ public class CourseAnnouncementServiceImpl implements CourseAnnouncementService 
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
         return PageResponse.from(announcementRepository.findSent(teacherId, courseId, pageable)
                 .map(AnnouncementResponse::from));
+    }
+
+    @Override
+    @Transactional
+    public StudyReminderResponse remind(Long courseId, Long teacherId, Long studentId) {
+        // 1. Khóa của mình, học viên đang học
+        Course course = findOwnedCourse(courseId, teacherId);
+        Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(studentId, courseId)
+                .filter(e -> e.getStatus() == EnrollmentStatus.ACTIVE)
+                .orElseThrow(() -> new AppException(ErrorCode.REMINDER_NOT_LEARNING));
+
+        // 2. Mỗi ngày (giờ Việt Nam) chỉ nhắc một lần
+        Instant now = clock.instant();
+        Instant startOfDay = LocalDate.ofInstant(now, ZONE).atStartOfDay(ZONE).toInstant();
+        if (enrollmentRepository.markReminded(enrollment.getId(), now, startOfDay) == 0) {
+            throw new AppException(ErrorCode.REMINDER_ALREADY_SENT);
+        }
+
+        // 3. Báo chuông sau khi commit
+        Map<String, String> params = new HashMap<>();
+        params.put(NotificationParams.COURSE_ID, String.valueOf(course.getId()));
+        params.put(NotificationParams.COURSE_TITLE, course.getTitle());
+        params.put(NotificationParams.INSTRUCTOR_NAME, course.getTeacher().getFullName());
+        notificationPublisher.publish(NotificationType.STUDY_REMINDER, studentId, params);
+        return new StudyReminderResponse(studentId, now);
     }
 
     // Khóa phải tồn tại và thuộc giảng viên đang đăng nhập

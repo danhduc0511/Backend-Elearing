@@ -18,6 +18,7 @@ public record CourseStudentStatsResponse(
         ProgressStatus progressStatus,
         Instant lastActivityAt,
         long attempts,
-        BigDecimal avgScore
+        BigDecimal avgScore,
+        Instant lastRemindedAt // giảng viên nhắc riêng gần nhất, chưa nhắc thì null
 ) {
 }

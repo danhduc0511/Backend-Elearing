@@ -14,6 +14,7 @@ import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.util.JwtUser;
 import vn.elearning.backend_elearing.course.dto.request.CreateAnnouncementRequest;
 import vn.elearning.backend_elearing.course.dto.response.AnnouncementResponse;
+import vn.elearning.backend_elearing.course.dto.response.StudyReminderResponse;
 import vn.elearning.backend_elearing.course.service.CourseAnnouncementService;
 
 /** Giảng viên gửi thông báo cho học viên đang học khóa của mình và xem lại thông báo đã gửi. */
@@ -35,6 +36,17 @@ public class CourseAnnouncementController {
     ) {
         AnnouncementResponse response = announcementService.send(id, JwtUser.userId(jwt), request);
         return ApiResponse.success("Đã gửi thông báo tới " + response.recipientCount() + " học viên", response);
+    }
+
+    @PostMapping("/{id}/students/{studentId}/reminders")
+    @Operation(summary = "Nhắc riêng một học viên học tiếp khóa của mình (chuông), mỗi ngày một lần")
+    public ApiResponse<StudyReminderResponse> remind(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") @Positive Long id,
+            @PathVariable("studentId") @Positive Long studentId
+    ) {
+        return ApiResponse.success("Đã nhắc học viên",
+                announcementService.remind(id, JwtUser.userId(jwt), studentId));
     }
 
     @GetMapping("/me/announcements")

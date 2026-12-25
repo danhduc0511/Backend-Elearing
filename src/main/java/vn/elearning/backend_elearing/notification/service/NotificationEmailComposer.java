@@ -22,7 +22,7 @@ import java.util.Optional;
 
 /**
  * Dựng email (tiêu đề, template, biến) cho từng loại thông báo.
- * Loại không gửi email (NEW_STUDENT, COMMENT_REPLY, LESSON_ADDED, COURSE_RATED, COMMUNITY_POST) trả về rỗng.
+ * Loại không gửi email (NEW_STUDENT, COMMENT_REPLY, LESSON_ADDED, COURSE_RATED, COMMUNITY_POST, STUDY_REMINDER) trả về rỗng.
  */
 @Component
 @RequiredArgsConstructor
@@ -73,7 +73,8 @@ public class NotificationEmailComposer {
                 yield content("[" + courseTitle + "] " + title, "course-announcement", vars);
             }
             case ACCOUNT_LOCKED -> content("Tài khoản EduZone của bạn đã bị khóa", "account-locked", vars);
-            case NEW_STUDENT, COMMENT_REPLY, LESSON_ADDED, COURSE_RATED, COMMUNITY_POST -> Optional.empty();
+            case NEW_STUDENT, COMMENT_REPLY, LESSON_ADDED, COURSE_RATED, COMMUNITY_POST, STUDY_REMINDER ->
+                    Optional.empty();
         };
     }
 

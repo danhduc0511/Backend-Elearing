@@ -177,6 +177,7 @@ public class TeachingStatisticsServiceImpl implements TeachingStatisticsService 
                         .lastActivityAt(row.lastActivityAt())
                         .attempts(row.attempts())
                         .avgScore(scale(row.avgScore()))
+                        .lastRemindedAt(row.lastRemindedAt())
                         .build())
                 .toList();
         return StatsPaging.page(content, page, size, total);

@@ -36,6 +36,8 @@ public enum ErrorCode {
     COURSE_REVIEW_INVALID_STATUS(2007, "Chỉ gửi duyệt được khóa học ở trạng thái nháp hoặc đã ẩn", HttpStatus.CONFLICT),
     COURSE_REVIEW_NO_LESSON(2008, "Khóa học cần có ít nhất một bài học trước khi gửi duyệt", HttpStatus.BAD_REQUEST),
     ANNOUNCEMENT_NO_RECIPIENTS(2009, "Khóa học chưa có học viên đang học", HttpStatus.CONFLICT),
+    REMINDER_NOT_LEARNING(2010, "Chỉ nhắc được học viên đang học khóa này", HttpStatus.CONFLICT),
+    REMINDER_ALREADY_SENT(2011, "Hôm nay bạn đã nhắc học viên này", HttpStatus.CONFLICT),
 
     HASHTAG_ALREADY_EXISTS(3000, "Hashtag đã tồn tại", HttpStatus.CONFLICT),
     POST_NOT_FOUND(3001, "Không tìm thấy bài viết", HttpStatus.NOT_FOUND),

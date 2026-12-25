@@ -162,7 +162,7 @@ class TeachingStatisticsServiceImplTest {
         when(queries.countStudents(COURSE_ID, filter)).thenReturn(1L);
         when(queries.students(COURSE_ID, filter, StudentSort.LAST_ACTIVITY_AT, true, 10, 0L)).thenReturn(List.of(
                 new StudentRow(77, "Trần An", "an@x.vn", NOW, 10, 24, new BigDecimal("41.666666"),
-                        ProgressStatus.IN_PROGRESS, null, 0, null)));
+                        ProgressStatus.IN_PROGRESS, null, 0, null, NOW)));
 
         CourseStudentStatsResponse row = service.getStudents(TEACHER_ID, COURSE_ID, "An", ProgressStatus.IN_PROGRESS,
                 "lastActivityAt", "ASC", 1, 10).content().get(0);
@@ -172,6 +172,7 @@ class TeachingStatisticsServiceImplTest {
         assertEquals(new BigDecimal("41.67"), row.progress());
         assertNull(row.lastActivityAt());
         assertNull(row.avgScore());
+        assertEquals(NOW, row.lastRemindedAt());
     }
 
     @Test

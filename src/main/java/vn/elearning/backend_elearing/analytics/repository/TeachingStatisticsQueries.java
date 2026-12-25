@@ -180,7 +180,8 @@ public class TeachingStatisticsQueries {
         return jdbc.query(sql, params, (rs, i) -> new StudentRow(rs.getLong("id"), rs.getString("full_name"),
                 rs.getString("email"), JdbcRows.instant(rs, "enrolled_at"), rs.getLong("completed"),
                 rs.getLong("total"), rs.getBigDecimal("progress"), ProgressStatus.valueOf(rs.getString("progress_status")),
-                JdbcRows.instant(rs, "last_activity"), rs.getLong("attempts"), rs.getBigDecimal("avg_score")));
+                JdbcRows.instant(rs, "last_activity"), rs.getLong("attempts"), rs.getBigDecimal("avg_score"),
+                JdbcRows.instant(rs, "last_reminded_at")));
     }
 
     public long countStudents(Long courseId, StudentFilter filter) {
@@ -278,7 +279,7 @@ public class TeachingStatisticsQueries {
                                 WHEN COALESCE(d.completed, 0) = 0 THEN 'NOT_STARTED'
                                 ELSE 'IN_PROGRESS' END AS progress_status,
                            GREATEST(d.last_progress, sb.last_submit) AS last_activity,
-                           COALESCE(sb.attempts, 0) AS attempts, sb.avg_score
+                           COALESCE(sb.attempts, 0) AS attempts, sb.avg_score, e.last_reminded_at
                     FROM enrollments e
                     JOIN users u ON u.id = e.user_id
                     CROSS JOIN total t
@@ -311,7 +312,7 @@ public class TeachingStatisticsQueries {
 
     public record StudentRow(long id, String fullName, String email, Instant enrolledAt, long completedLessons,
                              long totalLessons, BigDecimal progress, ProgressStatus progressStatus,
-                             Instant lastActivityAt, long attempts, BigDecimal avgScore) {
+                             Instant lastActivityAt, long attempts, BigDecimal avgScore, Instant lastRemindedAt) {
     }
 
     public record LessonRow(long id, String lessonName, long chapterId, String chapterName, LessonType lessonType,

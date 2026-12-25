@@ -7,7 +7,7 @@ import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
 import vn.elearning.backend_elearing.user.entity.User;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(name = "enrollments", uniqueConstraints = @UniqueConstraint(name ="uk_enrollment_user_course",
@@ -41,5 +41,9 @@ public class Enrollment extends BaseEntity {
     @Column(name = "status", nullable = false, length = 30)
     @Builder.Default
     private EnrollmentStatus status = EnrollmentStatus.ACTIVE;
+
+    // Lần gần nhất giảng viên nhắc riêng học viên học tiếp; null là chưa nhắc
+    @Column(name = "last_reminded_at")
+    private Instant lastRemindedAt;
 
 }

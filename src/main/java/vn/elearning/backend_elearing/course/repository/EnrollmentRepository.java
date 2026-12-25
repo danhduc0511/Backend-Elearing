@@ -1,12 +1,14 @@
 package vn.elearning.backend_elearing.course.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.elearning.backend_elearing.course.entity.Enrollment;
 import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -59,4 +61,12 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     @Query("SELECT e.userId.id FROM Enrollment e WHERE e.courseId.id = :courseId AND e.status = :status")
     List<Long> findUserIdsByCourseAndStatus(@Param("courseId") Long courseId,
                                             @Param("status") EnrollmentStatus status);
+
+    // Ghi lần nhắc nếu từ :since chưa nhắc; trả 0 khi đã nhắc (hai yêu cầu cùng lúc chỉ một thành công)
+    @Modifying
+    @Query("""
+            UPDATE Enrollment e SET e.lastRemindedAt = :now
+            WHERE e.id = :id AND (e.lastRemindedAt IS NULL OR e.lastRemindedAt < :since)
+            """)
+    int markReminded(@Param("id") Long id, @Param("now") Instant now, @Param("since") Instant since);
 }

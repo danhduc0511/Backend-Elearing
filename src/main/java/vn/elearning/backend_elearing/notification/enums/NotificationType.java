@@ -16,7 +16,9 @@ public enum NotificationType {
     /** Học viên vừa đánh giá khóa của giảng viên; chỉ báo trên chuông. */
     COURSE_RATED(true, false),
     /** Khóa của giảng viên có bài thảo luận mới; chỉ báo trên chuông. */
-    COMMUNITY_POST(true, false);
+    COMMUNITY_POST(true, false),
+    /** Giảng viên nhắc riêng một học viên học tiếp khóa; chỉ báo trên chuông. */
+    STUDY_REMINDER(true, false);
 
     private final boolean inApp;
     private final boolean email;

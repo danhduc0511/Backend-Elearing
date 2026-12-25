@@ -59,6 +59,10 @@ public class InAppNotificationComposer {
                     orDefault(m.param(NotificationParams.ACTOR_NAME), "Một học viên") + " đăng trong khóa " + course
                             + ": " + orDefault(m.param(NotificationParams.SNIPPET), ""),
                     postLink(m.param(NotificationParams.POST_ID), true));
+            case STUDY_REMINDER -> of("Giảng viên nhắc bạn học tiếp",
+                    orDefault(m.param(NotificationParams.INSTRUCTOR_NAME), "Giảng viên") + " nhắc bạn học tiếp khóa "
+                            + course + ".",
+                    path("/learn/", courseId));
             case ACCOUNT_LOCKED -> Optional.empty();
         };
     }

@@ -13,6 +13,7 @@ import vn.elearning.backend_elearing.course.dto.request.CreateAnnouncementReques
 import vn.elearning.backend_elearing.course.dto.response.AnnouncementResponse;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.entity.CourseAnnouncement;
+import vn.elearning.backend_elearing.course.entity.Enrollment;
 import vn.elearning.backend_elearing.course.enums.EnrollmentStatus;
 import vn.elearning.backend_elearing.course.repository.CourseAnnouncementRepository;
 import vn.elearning.backend_elearing.course.repository.CourseRepository;
@@ -21,6 +22,9 @@ import vn.elearning.backend_elearing.notification.enums.NotificationType;
 import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 import vn.elearning.backend_elearing.user.entity.User;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,6 +38,10 @@ class CourseAnnouncementServiceImplTest {
 
     private static final long TEACHER_ID = 5L;
     private static final long COURSE_ID = 10L;
+    private static final long STUDENT_ID = 21L;
+    // 01:30 ngày 26/12 giờ Việt Nam: đầu ngày là 17:00 ngày 25/12 UTC
+    private static final Instant NOW = Instant.parse("2026-12-25T18:30:00Z");
+    private static final Instant START_OF_DAY = Instant.parse("2026-12-25T17:00:00Z");
 
     private CourseRepository courseRepository;
     private EnrollmentRepository enrollmentRepository;
@@ -48,7 +56,8 @@ class CourseAnnouncementServiceImplTest {
         enrollmentRepository = mock(EnrollmentRepository.class);
         announcementRepository = mock(CourseAnnouncementRepository.class);
         publisher = mock(NotificationPublisher.class);
-        service = new CourseAnnouncementServiceImpl(courseRepository, enrollmentRepository, announcementRepository, publisher);
+        service = new CourseAnnouncementServiceImpl(courseRepository, enrollmentRepository, announcementRepository, publisher,
+                Clock.fixed(NOW, ZoneOffset.UTC));
 
         User teacher = new User();
         teacher.setId(TEACHER_ID);
@@ -119,6 +128,52 @@ class CourseAnnouncementServiceImplTest {
                 .isInstanceOf(AppException.class)
                 .extracting(e -> ((AppException) e).getErrorCode())
                 .isEqualTo(ErrorCode.COURSE_NOT_FOUND);
+    }
+
+    private void enrolled(EnrollmentStatus status) {
+        when(enrollmentRepository.findByUserIdAndCourseId(STUDENT_ID, COURSE_ID))
+                .thenReturn(Optional.of(Enrollment.builder().id(3L).status(status).build()));
+    }
+
+    private void assertRemindFails(long teacherId, ErrorCode expected) {
+        assertThatThrownBy(() -> service.remind(COURSE_ID, teacherId, STUDENT_ID))
+                .isInstanceOf(AppException.class)
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(expected);
+        verifyNoInteractions(publisher);
+    }
+
+    @Test
+    void remind_marksAndPublishesToThatStudentOnly() {
+        enrolled(EnrollmentStatus.ACTIVE);
+        when(enrollmentRepository.markReminded(3L, NOW, START_OF_DAY)).thenReturn(1);
+
+        assertThat(service.remind(COURSE_ID, TEACHER_ID, STUDENT_ID).remindedAt()).isEqualTo(NOW);
+
+        verify(publisher).publish(NotificationType.STUDY_REMINDER, STUDENT_ID,
+                Map.of("courseId", "10", "courseTitle", "Java", "instructorName", "Giang Vien A"));
+        verifyNoMoreInteractions(publisher);
+    }
+
+    @Test
+    void remind_twiceSameDay_throws409() {
+        enrolled(EnrollmentStatus.ACTIVE);
+        when(enrollmentRepository.markReminded(3L, NOW, START_OF_DAY)).thenReturn(0);
+        assertRemindFails(TEACHER_ID, ErrorCode.REMINDER_ALREADY_SENT);
+    }
+
+    @Test
+    void remind_completedOrNotEnrolled_throws409() {
+        assertRemindFails(TEACHER_ID, ErrorCode.REMINDER_NOT_LEARNING);
+        enrolled(EnrollmentStatus.COMPLETED);
+        assertRemindFails(TEACHER_ID, ErrorCode.REMINDER_NOT_LEARNING);
+        verify(enrollmentRepository, never()).markReminded(any(), any(), any());
+    }
+
+    @Test
+    void remind_notOwner_throwsForbidden() {
+        assertRemindFails(77L, ErrorCode.FORBIDDEN);
+        verifyNoInteractions(enrollmentRepository);
     }
 
     @Test

@@ -99,6 +99,17 @@ class InAppNotificationComposerTest {
     }
 
     @Test
+    void studyReminder() {
+        InAppContent c = compose(NotificationType.STUDY_REMINDER,
+                Map.of("courseId", "13", "courseTitle", "SQL", "instructorName", "Cô Lan"));
+        assertThat(c.title()).isEqualTo("Giảng viên nhắc bạn học tiếp");
+        assertThat(c.content()).isEqualTo("Cô Lan nhắc bạn học tiếp khóa \"SQL\".");
+        assertThat(c.link()).isEqualTo("/learn/13");
+        assertThat(NotificationType.STUDY_REMINDER.inApp()).isTrue();
+        assertThat(NotificationType.STUDY_REMINDER.email()).isFalse();
+    }
+
+    @Test
     void lessonAdded() {
         InAppContent c = compose(NotificationType.LESSON_ADDED,
                 Map.of("courseId", "13", "courseTitle", "SQL", "lessonId", "77", "lessonName", "Chỉ mục & tối ưu"));
