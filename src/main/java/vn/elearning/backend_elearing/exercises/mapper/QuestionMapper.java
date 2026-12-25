@@ -26,6 +26,7 @@ import vn.elearning.backend_elearing.user.entity.User;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static vn.elearning.backend_elearing.comon.util.TextUtils.stripToNull;
 
@@ -82,6 +83,29 @@ public class QuestionMapper {
             testCase.setQuestion(question);
             question.getTestCases().add(testCase);
         });
+    }
+
+    // Hai câu giống nội dung, lựa chọn, test; không so điểm, độ khó, chủ đề vì đó là dữ liệu của ngân hàng
+    public boolean hasSameContent(Question first, Question second) {
+        return first.getQuestionType() == second.getQuestionType()
+                && Objects.equals(first.getContent(), second.getContent())
+                && Objects.equals(first.getExplanation(), second.getExplanation())
+                && Objects.equals(first.getRubric(), second.getRubric())
+                && Objects.equals(first.getCodeConfig(), second.getCodeConfig())
+                && optionValues(first).equals(optionValues(second))
+                && testCaseValues(first).equals(testCaseValues(second));
+    }
+
+    private List<List<Object>> optionValues(Question question) {
+        return question.getOptions().stream()
+                .map(option -> List.<Object>of(option.getContent(), option.getIsCorrect()))
+                .toList();
+    }
+
+    private List<List<Object>> testCaseValues(Question question) {
+        return question.getTestCases().stream()
+                .map(test -> List.<Object>of(test.getInput(), test.getExpectedOutput(), test.getIsSample()))
+                .toList();
     }
 
     public BankQuestionResponse toBankResponse(Question question, long exerciseCount) {

@@ -82,7 +82,7 @@ class ExerciseServiceImplTest {
     @CsvSource({"DRAFT, PUBLISHED", "PUBLISHED, ARCHIVED", "ARCHIVED, PUBLISHED"})
     void updatesStatusForAllowedTransitions(ExerciseStatus from, ExerciseStatus to) {
         exercise.setStatus(from);
-        when(exerciseRepository.findByIdAndLesson_Chapter_Course_Teacher_Id(10L, 5L))
+        when(exerciseRepository.findForUpdate(10L, 5L))
                 .thenReturn(Optional.of(exercise));
 
         ExerciseDetailResponse response =
@@ -97,7 +97,7 @@ class ExerciseServiceImplTest {
     @CsvSource({"DRAFT, ARCHIVED", "PUBLISHED, DRAFT", "ARCHIVED, DRAFT"})
     void rejectsInvalidTransitions(ExerciseStatus from, ExerciseStatus to) {
         exercise.setStatus(from);
-        when(exerciseRepository.findByIdAndLesson_Chapter_Course_Teacher_Id(10L, 5L))
+        when(exerciseRepository.findForUpdate(10L, 5L))
                 .thenReturn(Optional.of(exercise));
 
         AppException exception = assertThrows(AppException.class,
@@ -111,7 +111,7 @@ class ExerciseServiceImplTest {
     @Test
     void returnsExerciseUnchangedWhenStatusIsSame() {
         exercise.setStatus(ExerciseStatus.PUBLISHED);
-        when(exerciseRepository.findByIdAndLesson_Chapter_Course_Teacher_Id(10L, 5L))
+        when(exerciseRepository.findForUpdate(10L, 5L))
                 .thenReturn(Optional.of(exercise));
 
         ExerciseDetailResponse response = service.updateExerciseStatus(
@@ -123,7 +123,7 @@ class ExerciseServiceImplTest {
 
     @Test
     void returnsNotFoundWhenTeacherDoesNotOwnExercise() {
-        when(exerciseRepository.findByIdAndLesson_Chapter_Course_Teacher_Id(10L, 6L))
+        when(exerciseRepository.findForUpdate(10L, 6L))
                 .thenReturn(Optional.empty());
 
         AppException exception = assertThrows(AppException.class, () -> service.updateExerciseStatus(

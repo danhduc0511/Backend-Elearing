@@ -59,7 +59,7 @@ public enum ErrorCode {
     EXERCISE_INVALID_STATUS_TRANSITION(5011, "Không thể chuyển bài tập sang trạng thái này", HttpStatus.CONFLICT),
     QUESTION_NOT_FOUND(5012, "Không tìm thấy câu hỏi", HttpStatus.NOT_FOUND),
     QUESTION_IN_USE(5013, "Câu hỏi đang nằm trong đề đã xuất bản, hoặc đang trong đề nên không đổi loại được", HttpStatus.CONFLICT),
-    EXERCISE_NOT_EDITABLE(5014, "Chỉ thêm câu vào đề đang ở bản nháp", HttpStatus.CONFLICT),
+    EXERCISE_NOT_EDITABLE(5014, "Chỉ sửa được bài tập đang ở bản nháp", HttpStatus.CONFLICT),
     QUESTION_IMPORT_FILE_INVALID(5015, "File import phải là .xlsx đúng mẫu, tối đa 5 MB và có 1–500 câu", HttpStatus.BAD_REQUEST),
     QUESTION_IMPORT_INVALID(5016, "File import có dòng không hợp lệ, không câu nào được lưu", HttpStatus.BAD_REQUEST),
     CODE_RUNNER_UNAVAILABLE(5017, "Máy chấm code đang bận, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),

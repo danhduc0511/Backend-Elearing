@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -23,6 +24,7 @@ import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.exercises.dto.request.AddExerciseQuestionsRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.CreateExerciseRequest;
+import vn.elearning.backend_elearing.exercises.dto.request.UpdateExerciseRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.UpdateExerciseStatusRequest;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseDetailResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSummaryResponse;
@@ -78,6 +80,17 @@ public class ExerciseController {
     public ApiResponse<ExerciseDetailResponse> getExerciseDetail(
             @PathVariable("id") @Positive Long id, @AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.success("Lấy chi tiết bài kiểm tra thành công", exerciseService.getExerciseDetail(id, JwtUser.userId(jwt)));
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Giảng viên sửa nội dung bài kiểm tra đang ở bản nháp")
+    @SecurityRequirement(name = "bearerAuth")
+    public ApiResponse<ExerciseDetailResponse> updateExercise(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody UpdateExerciseRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Cập nhật bài kiểm tra thành công",
+                exerciseService.updateExercise(id, request, JwtUser.userId(jwt)));
     }
 
     @PostMapping("/{id}/questions")

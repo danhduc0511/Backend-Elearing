@@ -17,6 +17,8 @@ import vn.elearning.backend_elearing.exercises.dto.request.AddExerciseQuestionsR
 import vn.elearning.backend_elearing.exercises.dto.request.CreateExerciseRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.ExerciseBankQuestionRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.QuestionRequest;
+import vn.elearning.backend_elearing.exercises.dto.request.UpdateExerciseQuestionRequest;
+import vn.elearning.backend_elearing.exercises.dto.request.UpdateExerciseRequest;
 import vn.elearning.backend_elearing.exercises.dto.request.UpdateExerciseStatusRequest;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseDetailResponse;
 import vn.elearning.backend_elearing.exercises.dto.response.ExerciseSummaryResponse;
@@ -38,9 +40,12 @@ import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.enums.UserRole;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -168,8 +173,8 @@ public class ExerciseServiceImpl implements ExerciseService {
     @Transactional
     public ExerciseDetailResponse updateExerciseStatus(
             Long exerciseId, UpdateExerciseStatusRequest request, Long userId) {
-        // 1. Chỉ lấy đề thuộc khóa của giảng viên; không phải chủ khóa coi như không tồn tại
-        Exercise exercise = exerciseRepository.findByIdAndLesson_Chapter_Course_Teacher_Id(exerciseId, userId)
+        // 1. Chỉ lấy đề thuộc khóa của giảng viên; khóa dòng đề để không xuất bản lẫn vào lúc đang sửa nội dung
+        Exercise exercise = exerciseRepository.findForUpdate(exerciseId, userId)
                 .orElseThrow(() -> new AppException(ErrorCode.EXERCISE_NOT_FOUND));
 
         // 2. Trùng trạng thái hiện tại thì trả luôn, không báo lỗi
@@ -187,6 +192,122 @@ public class ExerciseServiceImpl implements ExerciseService {
         exercise.setStatus(target);
         exerciseRepository.save(exercise);
         return exerciseMapper.toDetailResponse(exercise);
+    }
+
+    // Sửa toàn bộ đề bản nháp: thông tin chung, thứ tự, điểm, nội dung câu, thêm và gỡ câu
+    @Override
+    @Transactional
+    public ExerciseDetailResponse updateExercise(Long exerciseId, UpdateExerciseRequest request, Long userId) {
+        // 1. Đề thuộc khóa của giảng viên và còn ở bản nháp; khóa dòng đề để không sửa lẫn vào lúc xuất bản
+        Exercise exercise = exerciseRepository.findForUpdate(exerciseId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.EXERCISE_NOT_FOUND));
+        if (exercise.getStatus() != ExerciseStatus.DRAFT) {
+            throw new AppException(ErrorCode.EXERCISE_NOT_EDITABLE);
+        }
+
+        // 2. Đổi được bài học nhưng phải cùng khóa, vì câu hỏi thuộc ngân hàng của khóa
+        Course course = exercise.getLesson().getChapter().getCourse();
+        Lesson lesson = exercise.getLesson();
+        if (!lesson.getId().equals(request.lessonId())) {
+            lesson = lessonRepository.findWithCourseById(request.lessonId())
+                    .filter(found -> found.getChapter().getCourse().getId().equals(course.getId()))
+                    .orElseThrow(() -> new AppException(ErrorCode.QUESTION_LESSON_NOT_IN_COURSE));
+        }
+
+        // 3. Tổng 1–100 câu, mỗi câu hợp lệ và đúng loại đề
+        List<UpdateExerciseQuestionRequest> items = request.questions() == null ? List.of() : request.questions();
+        List<ExerciseBankQuestionRequest> bankRequests = request.bankQuestions() == null ? List.of() : request.bankQuestions();
+        int total = items.size() + bankRequests.size();
+        if (total == 0 || total > MAX_QUESTIONS) {
+            throw new AppException(ErrorCode.EXERCISE_INVALID_QUESTION);
+        }
+        validateQuestions(items.stream().map(UpdateExerciseQuestionRequest::question).toList(), request.exerciseType());
+
+        // 4. Câu có id phải đang nằm trong đề và không lặp; câu thêm từ ngân hàng không trùng các câu giữ lại
+        Map<Long, ExerciseQuestion> links = exercise.getExerciseQuestions().stream()
+                .collect(Collectors.toMap(link -> link.getQuestion().getId(), Function.identity()));
+        List<Long> keptIds = items.stream().map(UpdateExerciseQuestionRequest::id).filter(Objects::nonNull).toList();
+        Set<Long> keptIdSet = new HashSet<>(keptIds);
+        if (keptIdSet.size() != keptIds.size()) {
+            throw new AppException(ErrorCode.EXERCISE_INVALID_QUESTION);
+        }
+        if (!links.keySet().containsAll(keptIdSet)) {
+            throw new AppException(ErrorCode.QUESTION_NOT_FOUND);
+        }
+        List<Question> bankQuestions = loadBankQuestions(bankRequests, course.getId(), request.exerciseType(), keptIdSet);
+
+        // 5. Câu đổi nội dung: sửa thẳng nếu chỉ đề này dùng, còn lại tạo câu mới để không ảnh hưởng đề khác
+        User teacher = exercise.getCreatedBy();
+        Set<Long> sharedIds = findSharedQuestionIds(keptIds);
+        List<UpdateExerciseQuestionRequest> rewrites = new ArrayList<>();
+        List<Question> questions = new ArrayList<>();
+        List<Question> newQuestions = new ArrayList<>();
+        for (UpdateExerciseQuestionRequest item : items) {
+            Question current = item.id() == null ? null : links.get(item.id()).getQuestion();
+            Question edited = questionMapper.toEntity(item.question(), course, teacher, request.difficulty(), null);
+            if (current != null && questionMapper.hasSameContent(current, edited)) {
+                questions.add(current);
+            } else if (current != null && !sharedIds.contains(item.id()) && questionRules.matchesExerciseType(
+                    current.getQuestionType(), request.exerciseType())) {
+                questions.add(current);
+                rewrites.add(item);
+            } else {
+                edited.setLesson(lesson);
+                questions.add(edited);
+                newQuestions.add(edited);
+            }
+        }
+
+        // 6. Gỡ câu không còn trong đề, xóa lựa chọn và test cũ của câu sửa thẳng. Flush để DELETE chạy trước INSERT,
+        //    tránh trùng (exercise_id, question_id) và (question_id, order_index)
+        Set<Question> remaining = new HashSet<>(questions);
+        exercise.getExerciseQuestions().removeIf(link -> !remaining.contains(link.getQuestion()));
+        for (UpdateExerciseQuestionRequest item : rewrites) {
+            Question question = links.get(item.id()).getQuestion();
+            question.getOptions().clear();
+            question.getTestCases().clear();
+        }
+        exerciseRepository.flush();
+
+        // 7. Ghi nội dung mới; điểm mặc định, độ khó và chủ đề của câu trong ngân hàng giữ nguyên
+        for (UpdateExerciseQuestionRequest item : rewrites) {
+            Question question = links.get(item.id()).getQuestion();
+            BigDecimal defaultScore = question.getScore();
+            questionMapper.updateEntity(question, item.question(), question.getDifficulty(), question.getTag());
+            question.setScore(defaultScore);
+        }
+        if (!newQuestions.isEmpty()) {
+            questionRepository.saveAll(newQuestions);
+        }
+
+        // 8. Xếp lại thứ tự và điểm theo danh sách gửi lên, rồi nối câu ngân hàng vào cuối
+        exercise.setMaxScore(BigDecimal.ZERO);
+        for (int i = 0; i < items.size(); i++) {
+            BigDecimal score = items.get(i).question().score();
+            ExerciseQuestion link = items.get(i).id() == null ? null : links.get(items.get(i).id());
+            if (link != null && link.getQuestion() == questions.get(i)) {
+                link.setOrderIndex(i + 1);
+                link.setScore(score);
+                exercise.setMaxScore(exercise.getMaxScore().add(score));
+            } else {
+                linkQuestion(exercise, questions.get(i), i + 1, score);
+            }
+        }
+        for (int i = 0; i < bankQuestions.size(); i++) {
+            BigDecimal score = bankRequests.get(i).score();
+            linkQuestion(exercise, bankQuestions.get(i), items.size() + i + 1,
+                    score != null ? score : bankQuestions.get(i).getScore());
+        }
+        exercise.getExerciseQuestions().sort(Comparator.comparing(ExerciseQuestion::getOrderIndex));
+
+        // 9. Ghi thông tin chung rồi trả chi tiết
+        exercise.setLesson(lesson);
+        exercise.setTitle(request.title().strip());
+        exercise.setDescription(TextUtils.stripToNull(request.description()));
+        exercise.setExerciseType(request.exerciseType());
+        exercise.setDifficulty(request.difficulty());
+        exercise.setTimeLimit(request.timeLimit());
+        return exerciseMapper.toDetailResponse(exerciseRepository.save(exercise));
     }
 
     // Nối thêm câu ngân hàng vào cuối đề bản nháp, cập nhật tổng điểm
@@ -249,13 +370,29 @@ public class ExerciseServiceImpl implements ExerciseService {
         int nextOrder = exercise.getExerciseQuestions().stream()
                 .mapToInt(ExerciseQuestion::getOrderIndex)
                 .max().orElse(0) + 1;
+        linkQuestion(exercise, question, nextOrder, linkScore);
+    }
+
+    // Thêm dòng nối đề – câu và cộng điểm vào tổng
+    private void linkQuestion(Exercise exercise, Question question, int orderIndex, BigDecimal score) {
         exercise.getExerciseQuestions().add(ExerciseQuestion.builder()
                 .exercise(exercise)
                 .question(question)
-                .orderIndex(nextOrder)
-                .score(linkScore)
+                .orderIndex(orderIndex)
+                .score(score)
                 .build());
-        exercise.setMaxScore(exercise.getMaxScore().add(linkScore));
+        exercise.setMaxScore(exercise.getMaxScore().add(score));
+    }
+
+    // Trong các câu ids, câu nào có từ 2 đề trở lên đang dùng
+    private Set<Long> findSharedQuestionIds(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return Set.of();
+        }
+        return questionRepository.countExercisesByQuestionIds(ids).stream()
+                .filter(row -> row.getExerciseCount() > 1)
+                .map(QuestionRepository.ExerciseCount::getQuestionId)
+                .collect(Collectors.toSet());
     }
 
     // Cặp chuyển trạng thái hợp lệ; không quay về DRAFT sau khi đã xuất bản
