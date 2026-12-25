@@ -23,7 +23,6 @@ import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.enums.UserRole;
 import vn.elearning.backend_elearing.user.enums.UserStatus;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
-import vn.elearning.backend_elearing.notification.dto.NotificationParams;
 import vn.elearning.backend_elearing.notification.enums.NotificationType;
 import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
 
@@ -106,32 +105,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         return toResponse(user, countCourses(user));
     }
 
-    @Override
-    @Transactional
-    public AdminUserResponse updateRole(Long adminId, Long userId, UserRole role) {
-        User user = findOtherUser(adminId, userId);
-
-        if (user.getRole() != role) {
-            // Giảng viên còn khóa học thì không đổi vai trò, tránh khóa học không có giảng viên phụ trách
-            if (user.getRole() == UserRole.TEACHER && countCourses(user) > 0) {
-                throw new AppException(ErrorCode.ADMIN_TEACHER_HAS_COURSES);
-            }
-            UserRole oldRole = user.getRole();
-            String change = oldRole + " -> " + role;
-            user.setRole(role);
-            userRepository.save(user);
-            // Token mang vai trò cũ bị từ chối; FE tự refresh để nhận vai trò mới
-            userAccessChecker.evict(userId);
-            auditLogService.record(AuditAction.USER_ROLE_CHANGED, AuditTargetType.USER, userId,
-                    user.getEmail() + ": " + change);
-            notificationPublisher.publish(NotificationType.ROLE_CHANGED, userId, Map.of(
-                    NotificationParams.OLD_ROLE, String.valueOf(oldRole),
-                    NotificationParams.NEW_ROLE, role.name()));
-        }
-        return toResponse(user, countCourses(user));
-    }
-
-    // Tài khoản cần đổi, không được là chính admin đang thao tác
+    // Tài khoản cần khóa/mở khóa, không được là chính admin đang thao tác
     private User findOtherUser(Long adminId, Long userId) {
         if (userId.equals(adminId)) {
             throw new AppException(ErrorCode.ADMIN_CANNOT_MODIFY_SELF);

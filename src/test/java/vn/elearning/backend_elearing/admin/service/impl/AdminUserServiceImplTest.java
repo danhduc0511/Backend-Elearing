@@ -188,70 +188,6 @@ class AdminUserServiceImplTest {
         verifyNoInteractions(auditLogService);
     }
 
-    // ---------- updateRole ----------
-
-    @Test
-    void updateRole_adminCannotChangeSelf() {
-        AppException ex = assertThrows(AppException.class,
-                () -> service.updateRole(ADMIN_ID, ADMIN_ID, UserRole.STUDENT));
-        assertEquals(ErrorCode.ADMIN_CANNOT_MODIFY_SELF, ex.getErrorCode());
-        verifyNoInteractions(userRepository);
-    }
-
-    @Test
-    void updateRole_changesRoleAndReturnsTaughtCount() {
-        User user = user(10L, UserRole.STUDENT, UserStatus.ACTIVE);
-        when(userRepository.findById(10L)).thenReturn(Optional.of(user));
-        when(courseRepository.countGroupByTeacherIds(List.of(10L))).thenReturn(List.of());
-
-        AdminUserResponse response = service.updateRole(ADMIN_ID, 10L, UserRole.TEACHER);
-
-        assertEquals(UserRole.TEACHER, response.role());
-        assertEquals(0L, response.coursesCount());
-        verify(userRepository).save(user);
-        verify(userAccessChecker).evict(10L);
-        verify(auditLogService).record(AuditAction.USER_ROLE_CHANGED, AuditTargetType.USER, 10L,
-                "u10@x.vn: STUDENT -> TEACHER");
-    }
-
-    @Test
-    void updateRole_blocksTeacherWhoStillHasCourses() {
-        User teacher = user(20L, UserRole.TEACHER, UserStatus.ACTIVE);
-        when(userRepository.findById(20L)).thenReturn(Optional.of(teacher));
-        when(courseRepository.countGroupByTeacherIds(List.of(20L)))
-                .thenReturn(List.<Object[]>of(new Object[]{20L, 2L}));
-
-        AppException ex = assertThrows(AppException.class,
-                () -> service.updateRole(ADMIN_ID, 20L, UserRole.STUDENT));
-
-        assertEquals(ErrorCode.ADMIN_TEACHER_HAS_COURSES, ex.getErrorCode());
-        assertEquals(UserRole.TEACHER, teacher.getRole());
-        verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    void updateRole_allowsTeacherWithoutCourses() {
-        User teacher = user(20L, UserRole.TEACHER, UserStatus.ACTIVE);
-        when(userRepository.findById(20L)).thenReturn(Optional.of(teacher));
-        when(courseRepository.countGroupByTeacherIds(List.of(20L))).thenReturn(List.of());
-        when(enrollmentRepository.countActiveGroupByUserIds(List.of(20L))).thenReturn(List.of());
-
-        AdminUserResponse response = service.updateRole(ADMIN_ID, 20L, UserRole.STUDENT);
-
-        assertEquals(UserRole.STUDENT, response.role());
-        verify(userRepository).save(teacher);
-    }
-
-    @Test
-    void updateRole_sameRoleDoesNothing() {
-        User user = user(30L, UserRole.ADMIN, UserStatus.ACTIVE);
-        when(userRepository.findById(30L)).thenReturn(Optional.of(user));
-
-        service.updateRole(ADMIN_ID, 30L, UserRole.ADMIN);
-
-        verify(userRepository, never()).save(any());
-    }
-
     // ---------- thông báo ----------
 
     @Test
@@ -271,15 +207,5 @@ class AdminUserServiceImplTest {
         service.updateStatus(ADMIN_ID, 11L, UserStatus.INACTIVE);
 
         verifyNoInteractions(notificationPublisher);
-    }
-
-    @Test
-    void updateRole_notifiesOldAndNewRole() {
-        when(userRepository.findById(10L)).thenReturn(Optional.of(user(10L, UserRole.STUDENT, UserStatus.ACTIVE)));
-
-        service.updateRole(ADMIN_ID, 10L, UserRole.TEACHER);
-
-        verify(notificationPublisher).publish(NotificationType.ROLE_CHANGED, 10L,
-                Map.of("oldRole", "STUDENT", "newRole", "TEACHER"));
     }
 }

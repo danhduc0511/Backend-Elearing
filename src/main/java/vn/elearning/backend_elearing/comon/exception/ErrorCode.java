@@ -88,8 +88,7 @@ public enum ErrorCode {
 
     COURSE_ASSISTANT_AI_UNAVAILABLE(8300, "Trợ lý AI tạm thời không trả lời được, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
 
-    ADMIN_CANNOT_MODIFY_SELF(9000, "Không thể tự khóa hoặc tự đổi vai trò tài khoản của chính mình", HttpStatus.BAD_REQUEST),
-    ADMIN_TEACHER_HAS_COURSES(9001, "Giảng viên đang phụ trách khóa học, không thể đổi sang vai trò khác", HttpStatus.CONFLICT),
+    ADMIN_CANNOT_MODIFY_SELF(9000, "Không thể tự khóa tài khoản của chính mình", HttpStatus.BAD_REQUEST),
     ADMIN_COURSE_NOT_PENDING(9002, "Khóa học không ở trạng thái chờ duyệt", HttpStatus.CONFLICT),
     ADMIN_CATEGORY_IN_USE(9003, "Danh mục đang có khóa học hoặc bài viết, không thể xóa", HttpStatus.CONFLICT),
 

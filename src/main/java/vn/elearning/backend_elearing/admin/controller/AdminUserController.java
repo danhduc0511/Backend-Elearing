@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import vn.elearning.backend_elearing.admin.dto.request.UpdateUserRoleRequest;
 import vn.elearning.backend_elearing.admin.dto.request.UpdateUserStatusRequest;
 import vn.elearning.backend_elearing.admin.dto.response.AdminUserResponse;
 import vn.elearning.backend_elearing.admin.service.AdminUserService;
@@ -57,16 +56,5 @@ public class AdminUserController {
     ) {
         return ApiResponse.success("Cập nhật trạng thái tài khoản thành công",
                 adminUserService.updateStatus(JwtUser.userId(jwt), id, request.status()));
-    }
-
-    @PatchMapping("/{id}/role")
-    @Operation(summary = "Đổi vai trò tài khoản; giảng viên còn khóa học thì không đổi được")
-    public ApiResponse<AdminUserResponse> updateRole(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable("id") @Positive Long id,
-            @Valid @RequestBody UpdateUserRoleRequest request
-    ) {
-        return ApiResponse.success("Cập nhật vai trò tài khoản thành công",
-                adminUserService.updateRole(JwtUser.userId(jwt), id, request.role()));
     }
 }

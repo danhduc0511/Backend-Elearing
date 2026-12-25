@@ -137,36 +137,4 @@ class AdminUserControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(1000));
     }
-
-    @Test
-    void updateRole_passesAdminIdFromJwt() throws Exception {
-        when(service.updateRole(ADMIN_ID, 7L, UserRole.TEACHER))
-                .thenReturn(user(UserRole.TEACHER, UserStatus.ACTIVE, 0));
-
-        mockMvc.perform(patch(BASE + "/7/role").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"role\":\"TEACHER\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Cập nhật vai trò tài khoản thành công"))
-                .andExpect(jsonPath("$.data.role").value("TEACHER"));
-    }
-
-    @Test
-    void updateRole_teacherWithCoursesReturns409() throws Exception {
-        when(service.updateRole(ADMIN_ID, 7L, UserRole.STUDENT))
-                .thenThrow(new AppException(ErrorCode.ADMIN_TEACHER_HAS_COURSES));
-
-        mockMvc.perform(patch(BASE + "/7/role").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"role\":\"STUDENT\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(9001));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"{}", "{\"role\":\"OWNER\"}"})
-    void updateRole_rejectsInvalidBody(String body) throws Exception {
-        mockMvc.perform(patch(BASE + "/7/role").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest());
-
-        verify(service, never()).updateRole(any(), any(), any());
-    }
 }

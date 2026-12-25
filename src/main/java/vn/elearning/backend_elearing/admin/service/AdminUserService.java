@@ -23,7 +23,4 @@ public interface AdminUserService {
 
     /** Khóa/mở khóa tài khoản; khóa thì thu hồi mọi refresh token. Admin không tự đổi chính mình. */
     AdminUserResponse updateStatus(Long adminId, Long userId, UserStatus status);
-
-    /** Đổi vai trò tài khoản. Admin không tự đổi chính mình; giảng viên còn khóa học thì không đổi được. */
-    AdminUserResponse updateRole(Long adminId, Long userId, UserRole role);
 }
