@@ -24,6 +24,8 @@ import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
 import vn.elearning.backend_elearing.notification.dto.NotificationParams;
 import vn.elearning.backend_elearing.notification.enums.NotificationType;
 import vn.elearning.backend_elearing.notification.event.NotificationPublisher;
+import vn.elearning.backend_elearing.user.enums.UserRole;
+import vn.elearning.backend_elearing.user.repository.UserRepository;
 
 import java.util.HashMap;
 import java.util.List;
@@ -38,6 +40,7 @@ public class LessonServiceImpl implements LessonService {
     private final FileService fileService;
     private final EnrollmentRepository enrollmentRepository;
     private final NotificationPublisher notificationPublisher;
+    private final UserRepository userRepository;
     @Override
     @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL}, allEntries = true)
     @Transactional
@@ -67,10 +70,16 @@ public class LessonServiceImpl implements LessonService {
     }
 
     @Override
-    public List<LessonDetailResponse> getAllLessonByChapterId(Long chapterId) {
+    @Transactional(readOnly = true)
+    public List<LessonDetailResponse> getAllLessonByChapterId(Long chapterId, Long userId) {
         List<Lesson> lessons = lessonRepository.findByChapterId(chapterId);
+        if (lessons.isEmpty()) {
+            return List.of();
+        }
+        // Các bài cùng chương thuộc cùng một khóa nên chỉ kiểm tra quyền một lần
+        boolean courseAccess = hasCourseAccess(lessons.getFirst().getChapter().getCourse(), userId);
         return lessons.stream()
-                .map(this::toLessonDetailResponse)
+                .map(lesson -> toLessonDetailResponse(lesson, courseAccess))
                 .toList();
     }
 
@@ -121,23 +130,28 @@ public class LessonServiceImpl implements LessonService {
         //3.Lưu lại vào CSDL
         Lesson savedLesson = lessonRepository.save(lesson);
         //4. Map sang LessonDetailResponse
-        return toLessonDetailResponse(savedLesson);
+        return toLessonDetailResponse(savedLesson, true);
     }
 
     @Override
-    public LessonDetailResponse getLessonById(Long lessonId) {
+    @Transactional(readOnly = true)
+    public LessonDetailResponse getLessonById(Long lessonId, Long userId) {
         //1. Lấy Lesson cần tìm
-        Lesson lesson = lessonRepository.findById(lessonId)
+        Lesson lesson = lessonRepository.findWithCourseById(lessonId)
                 .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
-        //2. Map sang LessonDetail
-        return toLessonDetailResponse(lesson);
+        //2. Map sang LessonDetail, ẩn video và nội dung chữ nếu người gọi không có quyền xem
+        return toLessonDetailResponse(lesson, hasCourseAccess(lesson.getChapter().getCourse(), userId));
     }
 
     @Override
     @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL}, allEntries = true)
-    public void deleteLesson(Long lessonId) {
-        Lesson lesson = lessonRepository.findById(lessonId)
+    @Transactional
+    public void deleteLesson(Long lessonId, Long userId) {
+        Lesson lesson = lessonRepository.findWithCourseById(lessonId)
                 .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+        if (!canManage(lesson.getChapter().getCourse(), userId)) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
         lessonRepository.delete(lesson);
     }
     private CreateLessonResponse toCreateLessonResponse(Lesson lesson) {
@@ -149,14 +163,32 @@ public class LessonServiceImpl implements LessonService {
                 .isCompleted(false)
                 .build();
     }
-    private LessonDetailResponse toLessonDetailResponse(Lesson lesson) {
+
+    // Giảng viên chủ khóa hoặc admin
+    private boolean canManage(Course course, Long userId) {
+        return course.getTeacher().getId().equals(userId)
+                || userRepository.findById(userId)
+                .filter(user -> user.getRole() == UserRole.ADMIN)
+                .isPresent();
+    }
+
+    // Người quản lý khóa, hoặc học viên có ghi danh chưa bị hủy
+    private boolean hasCourseAccess(Course course, Long userId) {
+        return canManage(course, userId)
+                || enrollmentRepository.findByUserIdAndCourseId(userId, course.getId())
+                .filter(enrollment -> enrollment.getStatus() != EnrollmentStatus.CANCELLED)
+                .isPresent();
+    }
+
+    private LessonDetailResponse toLessonDetailResponse(Lesson lesson, boolean courseAccess) {
+        boolean canAccess = courseAccess || Boolean.TRUE.equals(lesson.getIsFree());
         return LessonDetailResponse.builder()
                 .id(lesson.getId().toString())
                 .name(lesson.getLessonName())
-                .markdownContent(lesson.getMarkdownContent())
-                .videoKey(lesson.getVideoKey())
+                .markdownContent(canAccess ? lesson.getMarkdownContent() : null)
+                .videoKey(canAccess ? lesson.getVideoKey() : null)
                 .isFree(lesson.getIsFree())
-                .canAccess(Boolean.TRUE.equals(lesson.getIsFree()))
+                .canAccess(canAccess)
                 .lessonType(lesson.getLessonType())
                 .isCompleted(false)
                 .build();

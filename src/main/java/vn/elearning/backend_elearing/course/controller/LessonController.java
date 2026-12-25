@@ -52,15 +52,19 @@ public class LessonController {
     @GetMapping
     @Operation(summary = "Get all lessons in a chapter")
     public ApiResponse<List<LessonDetailResponse>> getAllLessonByChapterId(
-            @RequestParam("chapterId") @Positive Long chapterId) {
-        return ApiResponse.success("Lấy danh sách bài học thành công", lessonService.getAllLessonByChapterId(chapterId));
+            @RequestParam("chapterId") @Positive Long chapterId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Lấy danh sách bài học thành công",
+                lessonService.getAllLessonByChapterId(chapterId, getUserId(jwt)));
     }
 
     @GetMapping("/{lessonId}")
     @Operation(summary = "Get lesson details")
     public ApiResponse<LessonDetailResponse> getLessonById(
-            @PathVariable("lessonId") @Positive Long lessonId) {
-        return ApiResponse.success("Lấy chi tiết bài học thành công", lessonService.getLessonById(lessonId));
+            @PathVariable("lessonId") @Positive Long lessonId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Lấy chi tiết bài học thành công",
+                lessonService.getLessonById(lessonId, getUserId(jwt)));
     }
 
     @PatchMapping
@@ -74,8 +78,9 @@ public class LessonController {
     @DeleteMapping("/{lessonId}")
     @Operation(summary = "Delete a lesson")
     public ApiResponse<Void> deleteLesson(
-            @PathVariable("lessonId") @Positive Long lessonId) {
-        lessonService.deleteLesson(lessonId);
+            @PathVariable("lessonId") @Positive Long lessonId,
+            @AuthenticationPrincipal Jwt jwt) {
+        lessonService.deleteLesson(lessonId, getUserId(jwt));
         return ApiResponse.success("Xóa bài học thành công", null);
     }
 

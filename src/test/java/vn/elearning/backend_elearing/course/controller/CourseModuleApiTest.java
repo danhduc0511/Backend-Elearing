@@ -115,6 +115,7 @@ class CourseModuleApiTest {
         when(categories.findById(1L)).thenReturn(Optional.of(category));
         when(chapters.findById(11L)).thenReturn(Optional.of(chapter));
         when(lessons.findById(21L)).thenReturn(Optional.of(lesson));
+        when(lessons.findWithCourseById(21L)).thenReturn(Optional.of(lesson));
         when(courses.save(any())).thenAnswer(i -> { Course c = i.getArgument(0); c.setId(7L); return c; });
         when(categories.save(any())).thenAnswer(i -> { Category c = i.getArgument(0); c.setId(1L); return c; });
         when(chapters.save(any())).thenAnswer(i -> { Chapter c = i.getArgument(0); c.setId(11L); return c; });

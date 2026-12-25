@@ -10,8 +10,11 @@ import java.util.List;
 public interface LessonService {
     /** Chỉ giảng viên chủ khóa; khóa đã xuất bản thì báo học viên đang học. */
     CreateLessonResponse createLesson(CreateLessonRequest request, Long userId);
-    List<LessonDetailResponse> getAllLessonByChapterId(Long chapterId);
+    /** Người không có quyền xem nhận videoKey và markdownContent = null, canAccess = false. */
+    List<LessonDetailResponse> getAllLessonByChapterId(Long chapterId, Long userId);
     LessonDetailResponse updateLesson(UpdateLessonRequest request, Long userId);
-    LessonDetailResponse getLessonById(Long lessonId);
-    void deleteLesson(Long lessonId);
+    /** Người không có quyền xem nhận videoKey và markdownContent = null, canAccess = false. */
+    LessonDetailResponse getLessonById(Long lessonId, Long userId);
+    /** Chỉ giảng viên chủ khóa hoặc admin. */
+    void deleteLesson(Long lessonId, Long userId);
 }
