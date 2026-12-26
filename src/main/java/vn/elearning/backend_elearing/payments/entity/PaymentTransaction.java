@@ -3,31 +3,36 @@ package vn.elearning.backend_elearing.payments.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import vn.elearning.backend_elearing.comon.entity.BaseEntity;
-import vn.elearning.backend_elearing.payments.enums.SepayTransactionResult;
+import vn.elearning.backend_elearing.payments.enums.PaymentProvider;
+import vn.elearning.backend_elearing.payments.enums.PaymentTransactionResult;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-// Giao dịch SePay báo về qua webhook, lưu cả khi không khớp đơn để đối soát
+// Giao dịch cổng thanh toán báo về, lưu cả khi không khớp đơn để đối soát
 @Entity
-@Table(name = "sepay_transactions")
+@Table(name = "payment_transactions")
 @Getter
 @Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class SepayTransaction extends BaseEntity {
+public class PaymentTransaction extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // id giao dịch phía SePay, duy nhất: SePay gửi lại thì bỏ qua
-    @Column(name = "sepay_id", nullable = false, unique = true)
-    private Long sepayId;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "provider", nullable = false, length = 20)
+    private PaymentProvider provider;
 
-    @Column(name = "gateway", length = 100)
-    private String gateway;
+    // Mã giao dịch phía cổng, duy nhất trong cùng một cổng: cổng gửi lại thì bỏ qua
+    @Column(name = "provider_transaction_id", nullable = false, length = 100)
+    private String providerTransactionId;
+
+    @Column(name = "bank_code", length = 100)
+    private String bankCode;
 
     @Column(name = "account_number", length = 50)
     private String accountNumber;
@@ -44,7 +49,7 @@ public class SepayTransaction extends BaseEntity {
     @Column(name = "reference_code", length = 100)
     private String referenceCode;
 
-    // Giờ Việt Nam như SePay gửi
+    // Giờ Việt Nam
     @Column(name = "transaction_date")
     private LocalDateTime transactionDate;
 
@@ -54,7 +59,7 @@ public class SepayTransaction extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "result", nullable = false, length = 20)
-    private SepayTransactionResult result;
+    private PaymentTransactionResult result;
 
     @Column(name = "reason", length = 30)
     private String reason;

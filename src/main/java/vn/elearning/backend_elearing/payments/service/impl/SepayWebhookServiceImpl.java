@@ -11,11 +11,12 @@ import vn.elearning.backend_elearing.course.service.EnrollService;
 import vn.elearning.backend_elearing.payments.config.SepayProperties;
 import vn.elearning.backend_elearing.payments.dto.request.SepayWebhookRequest;
 import vn.elearning.backend_elearing.payments.entity.PaymentOrder;
-import vn.elearning.backend_elearing.payments.entity.SepayTransaction;
+import vn.elearning.backend_elearing.payments.entity.PaymentTransaction;
 import vn.elearning.backend_elearing.payments.enums.PaymentOrderStatus;
-import vn.elearning.backend_elearing.payments.enums.SepayTransactionResult;
+import vn.elearning.backend_elearing.payments.enums.PaymentTransactionResult;
+import vn.elearning.backend_elearing.payments.enums.PaymentProvider;
 import vn.elearning.backend_elearing.payments.repository.PaymentOrderRepository;
-import vn.elearning.backend_elearing.payments.repository.SepayTransactionRepository;
+import vn.elearning.backend_elearing.payments.repository.PaymentTransactionRepository;
 import vn.elearning.backend_elearing.payments.service.SepayWebhookService;
 
 import java.nio.charset.StandardCharsets;
@@ -38,7 +39,7 @@ public class SepayWebhookServiceImpl implements SepayWebhookService {
     private static final int CONTENT_MAX = 1000;
 
     private final PaymentOrderRepository orderRepository;
-    private final SepayTransactionRepository transactionRepository;
+    private final PaymentTransactionRepository transactionRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final EnrollService enrollService;
     private final SepayProperties sepay;
@@ -61,18 +62,20 @@ public class SepayWebhookServiceImpl implements SepayWebhookService {
 
     @Override
     @Transactional
-    public SepayTransactionResult handle(SepayWebhookRequest request, String rawPayload) {
+    public PaymentTransactionResult handle(SepayWebhookRequest request, String rawPayload) {
         if (request == null || request.id() == null || request.transferAmount() == null) {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
+        String providerTransactionId = String.valueOf(request.id());
         // 1. SePay gửi lại giao dịch đã ghi nhận: bỏ qua. Hai request trùng cùng lúc thì
-        //    UNIQUE(sepay_id) chặn ở save bên dưới (khóa IDENTITY nên INSERT chạy ngay), cả transaction kia bị hoàn tác.
-        if (transactionRepository.existsBySepayId(request.id())) {
+        //    UNIQUE(provider, provider_transaction_id) chặn ở save bên dưới (khóa IDENTITY nên INSERT chạy ngay), cả transaction kia bị hoàn tác.
+        if (transactionRepository.existsByProviderAndProviderTransactionId(PaymentProvider.SEPAY, providerTransactionId)) {
             return null;
         }
-        SepayTransaction transaction = SepayTransaction.builder()
-                .sepayId(request.id())
-                .gateway(request.gateway())
+        PaymentTransaction transaction = PaymentTransaction.builder()
+                .provider(PaymentProvider.SEPAY)
+                .providerTransactionId(providerTransactionId)
+                .bankCode(request.gateway())
                 .accountNumber(request.accountNumber())
                 .transferType(request.transferType())
                 .amount(request.transferAmount())
@@ -84,19 +87,19 @@ public class SepayWebhookServiceImpl implements SepayWebhookService {
 
         // 2. Tiền ra khỏi tài khoản: không liên quan đơn nào
         if (!"in".equalsIgnoreCase(request.transferType())) {
-            return save(transaction, SepayTransactionResult.IGNORED, null);
+            return save(transaction, PaymentTransactionResult.IGNORED, null);
         }
 
         // 3. Tìm mã đơn: ưu tiên trường code SePay đã tách, không có thì tìm trong nội dung
         Optional<String> code = findOrderCode(request);
         if (code.isEmpty()) {
-            return save(transaction, SepayTransactionResult.UNMATCHED, "NO_CODE");
+            return save(transaction, PaymentTransactionResult.UNMATCHED, "NO_CODE");
         }
 
         // 4. Khóa dòng đơn: hai giao dịch cùng một đơn xử lý lần lượt, không ghi danh hai lần
         Optional<PaymentOrder> found = orderRepository.findByCodeForUpdate(code.get());
         if (found.isEmpty()) {
-            return save(transaction, SepayTransactionResult.UNMATCHED, "ORDER_NOT_FOUND");
+            return save(transaction, PaymentTransactionResult.UNMATCHED, "ORDER_NOT_FOUND");
         }
         PaymentOrder order = found.get();
         transaction.setOrder(order);
@@ -104,16 +107,18 @@ public class SepayWebhookServiceImpl implements SepayWebhookService {
         String reason = rejectReason(order, request);
         if (reason != null) {
             log.warn("Giao dịch SePay {} cho đơn {} không cấp quyền: {}", request.id(), order.getCode(), reason);
-            return save(transaction, SepayTransactionResult.UNMATCHED, reason);
+            return save(transaction, PaymentTransactionResult.UNMATCHED, reason);
         }
 
         // 5. Đủ điều kiện: chốt đơn, ghi danh với số tiền của đơn, gửi thông báo (sau commit)
+        //    Lưu giao dịch trước để đơn trỏ tới được
+        PaymentTransactionResult result = save(transaction, PaymentTransactionResult.MATCHED, null);
         order.setStatus(PaymentOrderStatus.PAID);
         order.setPaidAt(clock.instant());
-        order.setSepayTransactionId(request.id());
+        order.setTransaction(transaction);
         orderRepository.save(order);
         enrollService.enrollPaid(order.getUser(), order.getCourse(), order.getAmount());
-        return save(transaction, SepayTransactionResult.MATCHED, null);
+        return result;
     }
 
     // Trả null khi đơn được cấp quyền; đơn đủ tiền thì đóng luôn các đơn chờ khác của khóa đó
@@ -150,7 +155,7 @@ public class SepayWebhookServiceImpl implements SepayWebhookService {
         return Optional.empty();
     }
 
-    private SepayTransactionResult save(SepayTransaction transaction, SepayTransactionResult result, String reason) {
+    private PaymentTransactionResult save(PaymentTransaction transaction, PaymentTransactionResult result, String reason) {
         transaction.setResult(result);
         transaction.setReason(reason);
         transactionRepository.save(transaction);

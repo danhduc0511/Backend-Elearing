@@ -49,6 +49,8 @@ public class PaymentOrder extends BaseEntity {
     @Column(name = "paid_at")
     private Instant paidAt;
 
-    @Column(name = "sepay_transaction_id")
-    private Long sepayTransactionId;
+    // Giao dịch đã chốt đơn này
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "transaction_id")
+    private PaymentTransaction transaction;
 }

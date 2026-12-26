@@ -15,11 +15,12 @@ import vn.elearning.backend_elearing.course.service.EnrollService;
 import vn.elearning.backend_elearing.payments.config.SepayProperties;
 import vn.elearning.backend_elearing.payments.dto.request.SepayWebhookRequest;
 import vn.elearning.backend_elearing.payments.entity.PaymentOrder;
-import vn.elearning.backend_elearing.payments.entity.SepayTransaction;
+import vn.elearning.backend_elearing.payments.entity.PaymentTransaction;
 import vn.elearning.backend_elearing.payments.enums.PaymentOrderStatus;
-import vn.elearning.backend_elearing.payments.enums.SepayTransactionResult;
+import vn.elearning.backend_elearing.payments.enums.PaymentProvider;
+import vn.elearning.backend_elearing.payments.enums.PaymentTransactionResult;
 import vn.elearning.backend_elearing.payments.repository.PaymentOrderRepository;
-import vn.elearning.backend_elearing.payments.repository.SepayTransactionRepository;
+import vn.elearning.backend_elearing.payments.repository.PaymentTransactionRepository;
 import vn.elearning.backend_elearing.user.entity.User;
 
 import java.math.BigDecimal;
@@ -42,7 +43,7 @@ class SepayWebhookServiceImplTest {
     private static final String CODE = "EDU7K2Q9XPA";
 
     private PaymentOrderRepository orderRepository;
-    private SepayTransactionRepository transactionRepository;
+    private PaymentTransactionRepository transactionRepository;
     private EnrollmentRepository enrollmentRepository;
     private EnrollService enrollService;
     private SepayWebhookServiceImpl service;
@@ -51,7 +52,7 @@ class SepayWebhookServiceImplTest {
     @BeforeEach
     void setUp() {
         orderRepository = mock(PaymentOrderRepository.class);
-        transactionRepository = mock(SepayTransactionRepository.class);
+        transactionRepository = mock(PaymentTransactionRepository.class);
         enrollmentRepository = mock(EnrollmentRepository.class);
         enrollService = mock(EnrollService.class);
         service = newService("secret-key");
@@ -77,8 +78,8 @@ class SepayWebhookServiceImplTest {
                 "in", new BigDecimal(amount), new BigDecimal("19077000"), null, "FT26355123456", "");
     }
 
-    private SepayTransaction savedTransaction() {
-        ArgumentCaptor<SepayTransaction> captor = ArgumentCaptor.forClass(SepayTransaction.class);
+    private PaymentTransaction savedTransaction() {
+        ArgumentCaptor<PaymentTransaction> captor = ArgumentCaptor.forClass(PaymentTransaction.class);
         verify(transactionRepository).save(captor.capture());
         return captor.getValue();
     }
@@ -110,17 +111,19 @@ class SepayWebhookServiceImplTest {
 
     @Test
     void matchingCodeAndAmount_marksPaidAndEnrollsWithOrderAmount() {
-        SepayTransactionResult result = service.handle(
+        PaymentTransactionResult result = service.handle(
                 incoming(92704, "NGUYEN VAN A chuyen tien " + CODE, "499000"), "{\"id\":92704}");
 
-        assertThat(result).isEqualTo(SepayTransactionResult.MATCHED);
+        assertThat(result).isEqualTo(PaymentTransactionResult.MATCHED);
         assertThat(order.getStatus()).isEqualTo(PaymentOrderStatus.PAID);
         assertThat(order.getPaidAt()).isEqualTo(NOW);
-        assertThat(order.getSepayTransactionId()).isEqualTo(92704L);
         verify(enrollService).enrollPaid(order.getUser(), order.getCourse(), order.getAmount());
-        SepayTransaction saved = savedTransaction();
-        assertThat(saved.getResult()).isEqualTo(SepayTransactionResult.MATCHED);
+        PaymentTransaction saved = savedTransaction();
+        assertThat(saved.getResult()).isEqualTo(PaymentTransactionResult.MATCHED);
         assertThat(saved.getOrder()).isSameAs(order);
+        assertThat(order.getTransaction()).isSameAs(saved);
+        assertThat(saved.getProvider()).isEqualTo(PaymentProvider.SEPAY);
+        assertThat(saved.getProviderTransactionId()).isEqualTo("92704");
         assertThat(saved.getReason()).isNull();
         assertThat(saved.getTransactionDate()).isEqualTo(LocalDateTime.of(2026, 12, 21, 16, 5, 12));
         assertThat(saved.getRawPayload()).isEqualTo("{\"id\":92704}");
@@ -129,13 +132,13 @@ class SepayWebhookServiceImplTest {
     @ParameterizedTest
     @ValueSource(strings = {"499000", "499000.00", "499000.0", "500000"})
     void amountComparedByValueNotScale(String amount) {
-        assertThat(service.handle(incoming(1, CODE, amount), "{}")).isEqualTo(SepayTransactionResult.MATCHED);
+        assertThat(service.handle(incoming(1, CODE, amount), "{}")).isEqualTo(PaymentTransactionResult.MATCHED);
     }
 
     @Test
     void codeFoundCaseInsensitivelyInsideContent() {
         assertThat(service.handle(incoming(1, "ck khoa hoc edu7k2q9xpa cam on", "499000"), "{}"))
-                .isEqualTo(SepayTransactionResult.MATCHED);
+                .isEqualTo(PaymentTransactionResult.MATCHED);
         verify(orderRepository).findByCodeForUpdate(CODE);
     }
 
@@ -144,7 +147,7 @@ class SepayWebhookServiceImplTest {
         SepayWebhookRequest request = new SepayWebhookRequest(1L, "MBBank", null, null, CODE, "noi dung khac",
                 "in", new BigDecimal("499000"), null, null, null, null);
 
-        assertThat(service.handle(request, "{}")).isEqualTo(SepayTransactionResult.MATCHED);
+        assertThat(service.handle(request, "{}")).isEqualTo(PaymentTransactionResult.MATCHED);
     }
 
     @Test
@@ -152,7 +155,7 @@ class SepayWebhookServiceImplTest {
         order.setStatus(PaymentOrderStatus.EXPIRED);
         order.setExpiresAt(NOW.minusSeconds(3600));
 
-        assertThat(service.handle(incoming(1, CODE, "499000"), "{}")).isEqualTo(SepayTransactionResult.MATCHED);
+        assertThat(service.handle(incoming(1, CODE, "499000"), "{}")).isEqualTo(PaymentTransactionResult.MATCHED);
         assertThat(order.getStatus()).isEqualTo(PaymentOrderStatus.PAID);
         verify(enrollService).enrollPaid(any(), any(), any());
     }
@@ -203,10 +206,11 @@ class SepayWebhookServiceImplTest {
     void secondTransferForPaidOrder_unmatchedForManualRefund() {
         order.setStatus(PaymentOrderStatus.PAID);
         order.setPaidAt(NOW.minusSeconds(60));
-        order.setSepayTransactionId(111L);
+        PaymentTransaction first = PaymentTransaction.builder().providerTransactionId("111").build();
+        order.setTransaction(first);
 
         assertUnmatched(incoming(222, CODE, "499000"), "ORDER_PAID");
-        assertThat(order.getSepayTransactionId()).isEqualTo(111L);
+        assertThat(order.getTransaction()).isSameAs(first);
     }
 
     @Test
@@ -222,16 +226,16 @@ class SepayWebhookServiceImplTest {
         SepayWebhookRequest out = new SepayWebhookRequest(1L, "MBBank", null, null, null, CODE,
                 "out", new BigDecimal("499000"), null, null, null, null);
 
-        assertThat(service.handle(out, "{}")).isEqualTo(SepayTransactionResult.IGNORED);
-        assertThat(savedTransaction().getResult()).isEqualTo(SepayTransactionResult.IGNORED);
+        assertThat(service.handle(out, "{}")).isEqualTo(PaymentTransactionResult.IGNORED);
+        assertThat(savedTransaction().getResult()).isEqualTo(PaymentTransactionResult.IGNORED);
         verifyNoInteractions(orderRepository, enrollService);
     }
 
     // ---------- chống trùng ----------
 
     @Test
-    void sameSepayIdSentAgain_skippedWithoutSaving() {
-        when(transactionRepository.existsBySepayId(92704L)).thenReturn(true);
+    void sameTransactionSentAgain_skippedWithoutSaving() {
+        when(transactionRepository.existsByProviderAndProviderTransactionId(PaymentProvider.SEPAY, "92704")).thenReturn(true);
 
         assertThat(service.handle(incoming(92704, CODE, "499000"), "{}")).isNull();
         verify(transactionRepository, never()).save(any());
@@ -262,9 +266,9 @@ class SepayWebhookServiceImplTest {
     }
 
     private void assertUnmatched(SepayWebhookRequest request, String reason) {
-        assertThat(service.handle(request, "{}")).isEqualTo(SepayTransactionResult.UNMATCHED);
-        SepayTransaction saved = savedTransaction();
-        assertThat(saved.getResult()).isEqualTo(SepayTransactionResult.UNMATCHED);
+        assertThat(service.handle(request, "{}")).isEqualTo(PaymentTransactionResult.UNMATCHED);
+        PaymentTransaction saved = savedTransaction();
+        assertThat(saved.getResult()).isEqualTo(PaymentTransactionResult.UNMATCHED);
         assertThat(saved.getReason()).isEqualTo(reason);
         verifyNoInteractions(enrollService);
     }

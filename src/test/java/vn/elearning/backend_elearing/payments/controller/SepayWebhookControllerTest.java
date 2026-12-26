@@ -10,7 +10,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.json.JsonMapper;
 import vn.elearning.backend_elearing.comon.exception.GlobalExceptionHandler;
 import vn.elearning.backend_elearing.payments.dto.request.SepayWebhookRequest;
-import vn.elearning.backend_elearing.payments.enums.SepayTransactionResult;
+import vn.elearning.backend_elearing.payments.enums.PaymentTransactionResult;
 import vn.elearning.backend_elearing.payments.service.SepayWebhookService;
 
 import java.math.BigDecimal;
@@ -47,7 +47,7 @@ class SepayWebhookControllerTest {
 
     @Test
     void validKey_passesParsedPayloadAndRawBody_returnsSuccess() throws Exception {
-        when(service.handle(any(), anyString())).thenReturn(SepayTransactionResult.MATCHED);
+        when(service.handle(any(), anyString())).thenReturn(PaymentTransactionResult.MATCHED);
 
         mockMvc.perform(post("/api/v1/payments/sepay/webhook").header("Authorization", "Apikey good")
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
@@ -65,7 +65,7 @@ class SepayWebhookControllerTest {
 
     @Test
     void unmatchedTransfer_stillReturnsSuccessSoSepayDoesNotRetry() throws Exception {
-        when(service.handle(any(), anyString())).thenReturn(SepayTransactionResult.UNMATCHED);
+        when(service.handle(any(), anyString())).thenReturn(PaymentTransactionResult.UNMATCHED);
 
         mockMvc.perform(post("/api/v1/payments/sepay/webhook").header("Authorization", "Apikey good")
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
@@ -75,7 +75,7 @@ class SepayWebhookControllerTest {
 
     @Test
     void concurrentDuplicate_uniqueViolationSwallowed() throws Exception {
-        when(service.handle(any(), anyString())).thenThrow(new DataIntegrityViolationException("uq_sepay_transactions_sepay_id"));
+        when(service.handle(any(), anyString())).thenThrow(new DataIntegrityViolationException("uq_payment_transactions_provider"));
 
         mockMvc.perform(post("/api/v1/payments/sepay/webhook").header("Authorization", "Apikey good")
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))

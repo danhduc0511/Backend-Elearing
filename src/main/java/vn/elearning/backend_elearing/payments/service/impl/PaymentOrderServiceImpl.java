@@ -18,11 +18,9 @@ import vn.elearning.backend_elearing.payments.dto.response.PaymentHistoryItemRes
 import vn.elearning.backend_elearing.payments.dto.response.PaymentOrderCountsResponse;
 import vn.elearning.backend_elearing.payments.dto.response.PaymentOrderResponse;
 import vn.elearning.backend_elearing.payments.entity.PaymentOrder;
-import vn.elearning.backend_elearing.payments.entity.SepayTransaction;
 import vn.elearning.backend_elearing.payments.enums.PaymentHistoryFilter;
 import vn.elearning.backend_elearing.payments.enums.PaymentOrderStatus;
 import vn.elearning.backend_elearing.payments.repository.PaymentOrderRepository;
-import vn.elearning.backend_elearing.payments.repository.SepayTransactionRepository;
 import vn.elearning.backend_elearing.payments.service.PaymentOrderService;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
@@ -50,7 +48,6 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final PaymentOrderRepository orderRepository;
-    private final SepayTransactionRepository transactionRepository;
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final UserRepository userRepository;
@@ -229,13 +226,11 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
 
     // Chỉ tra khi đơn đã trả: lúc chờ tiền FE hỏi mỗi 3 giây, không tốn thêm query
     private String bankReference(PaymentOrder order) {
-        if (order.getStatus() != PaymentOrderStatus.PAID || order.getSepayTransactionId() == null) {
+        if (order.getStatus() != PaymentOrderStatus.PAID || order.getTransaction() == null) {
             return null;
         }
-        return transactionRepository.findBySepayId(order.getSepayTransactionId())
-                .map(SepayTransaction::getReferenceCode)
-                .filter(reference -> !reference.isBlank())
-                .orElse(null);
+        String reference = order.getTransaction().getReferenceCode();
+        return reference == null || reference.isBlank() ? null : reference;
     }
 
     private String qrUrl(BigDecimal amount, String content) {

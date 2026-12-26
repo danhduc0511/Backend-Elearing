@@ -19,11 +19,10 @@ import vn.elearning.backend_elearing.payments.dto.response.CreatePaymentOrderRes
 import vn.elearning.backend_elearing.payments.dto.response.PaymentHistoryItemResponse;
 import vn.elearning.backend_elearing.payments.dto.response.PaymentOrderResponse;
 import vn.elearning.backend_elearing.payments.entity.PaymentOrder;
-import vn.elearning.backend_elearing.payments.entity.SepayTransaction;
+import vn.elearning.backend_elearing.payments.entity.PaymentTransaction;
 import vn.elearning.backend_elearing.payments.enums.PaymentHistoryFilter;
 import vn.elearning.backend_elearing.payments.enums.PaymentOrderStatus;
 import vn.elearning.backend_elearing.payments.repository.PaymentOrderRepository;
-import vn.elearning.backend_elearing.payments.repository.SepayTransactionRepository;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
@@ -49,7 +48,6 @@ class PaymentOrderServiceImplTest {
     private static final Instant NOW = Instant.parse("2026-12-21T09:00:00Z");
 
     private PaymentOrderRepository orderRepository;
-    private SepayTransactionRepository transactionRepository;
     private CourseRepository courseRepository;
     private EnrollmentRepository enrollmentRepository;
     private UserRepository userRepository;
@@ -60,13 +58,12 @@ class PaymentOrderServiceImplTest {
     @BeforeEach
     void setUp() {
         orderRepository = mock(PaymentOrderRepository.class);
-        transactionRepository = mock(SepayTransactionRepository.class);
         courseRepository = mock(CourseRepository.class);
         enrollmentRepository = mock(EnrollmentRepository.class);
         userRepository = mock(UserRepository.class);
         SepayProperties sepay = new SepayProperties("key", "0123456789", "MBBank", "NGUYEN VAN A",
                 null, null, Duration.ofMinutes(15));
-        service = new PaymentOrderServiceImpl(orderRepository, transactionRepository, courseRepository, enrollmentRepository,
+        service = new PaymentOrderServiceImpl(orderRepository, courseRepository, enrollmentRepository,
                 userRepository, sepay, Clock.fixed(NOW, ZoneOffset.UTC));
 
         student = User.builder().id(STUDENT_ID).fullName("Lê Thu Hà").build();
@@ -286,28 +283,25 @@ class PaymentOrderServiceImplTest {
     void getOrder_paidOrder_hasBankReference() {
         PaymentOrder order = paidOrder();
         when(orderRepository.findByCode("EDUAAAA2222")).thenReturn(Optional.of(order));
-        when(transactionRepository.findBySepayId(92704L))
-                .thenReturn(Optional.of(SepayTransaction.builder().referenceCode("FT26355123456").build()));
 
         assertThat(service.getOrder(STUDENT_ID, "EDUAAAA2222").bankReference()).isEqualTo("FT26355123456");
     }
 
     @Test
     void getOrder_paidOrderWithBlankReference_returnsNull() {
-        when(orderRepository.findByCode("EDUAAAA2222")).thenReturn(Optional.of(paidOrder()));
-        when(transactionRepository.findBySepayId(92704L))
-                .thenReturn(Optional.of(SepayTransaction.builder().referenceCode(" ").build()));
+        PaymentOrder order = paidOrder();
+        order.getTransaction().setReferenceCode(" ");
+        when(orderRepository.findByCode("EDUAAAA2222")).thenReturn(Optional.of(order));
 
         assertThat(service.getOrder(STUDENT_ID, "EDUAAAA2222").bankReference()).isNull();
     }
 
     @Test
-    void getOrder_pendingOrder_doesNotLookUpTransaction() {
+    void getOrder_pendingOrder_hasNoBankReference() {
         when(orderRepository.findByCode("EDUAAAA2222"))
                 .thenReturn(Optional.of(pendingOrder("EDUAAAA2222", NOW.plusSeconds(60))));
 
         assertThat(service.getOrder(STUDENT_ID, "EDUAAAA2222").bankReference()).isNull();
-        verifyNoInteractions(transactionRepository);
     }
 
     // ---------- lịch sử thanh toán ----------
@@ -393,7 +387,7 @@ class PaymentOrderServiceImplTest {
         PaymentOrder order = pendingOrder("EDUAAAA2222", NOW.plusSeconds(60));
         order.setStatus(PaymentOrderStatus.PAID);
         order.setPaidAt(NOW);
-        order.setSepayTransactionId(92704L);
+        order.setTransaction(PaymentTransaction.builder().referenceCode("FT26355123456").build());
         return order;
     }
 
