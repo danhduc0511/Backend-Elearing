@@ -131,6 +131,21 @@ class LessonServiceImplAccessTest {
         verify(lessonRepository).delete(free);
     }
 
+    @Test
+    void getViewableLesson_followsContentAccess() {
+        assertThat(service.getViewableLesson(78L, STUDENT_ID)).isSameAs(free);
+        assertThat(service.getViewableLesson(77L, TEACHER_ID)).isSameAs(paid);
+        assertThatThrownBy(() -> service.getViewableLesson(77L, STUDENT_ID))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.getViewableLesson(999L, STUDENT_ID))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.LESSON_NOT_FOUND);
+
+        enroll(EnrollmentStatus.ACTIVE);
+        assertThat(service.getViewableLesson(77L, STUDENT_ID)).isSameAs(paid);
+    }
+
     private void enroll(EnrollmentStatus status) {
         when(enrollmentRepository.findByUserIdAndCourseId(STUDENT_ID, COURSE_ID))
                 .thenReturn(Optional.of(Enrollment.builder().status(status).build()));

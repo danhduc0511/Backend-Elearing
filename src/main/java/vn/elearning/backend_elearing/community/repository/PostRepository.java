@@ -28,9 +28,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     List<Long> findPostIdByUserId(@Param("userId") Long userId);
 
 
-    // Bài trong các khóa giảng viên dạy. needsAnswer: bài người khác đăng, giảng viên chưa bình luận
+    // Bài trong các khóa giảng viên dạy. needsAnswer: bài người khác đăng, giảng viên chưa bình luận.
+    // keyword là mẫu LIKE viết thường, ký tự thoát "!"; "%" là không lọc
     @Query("""
-            SELECT p.id FROM Post p
+            SELECT p.id FROM Post p JOIN p.user u
             WHERE EXISTS (SELECT pc.id FROM PostCourse pc
                           WHERE pc.post = p AND pc.course.teacher.id = :teacherId
                             AND (:courseId IS NULL OR pc.course.id = :courseId))
@@ -38,9 +39,13 @@ public interface PostRepository extends JpaRepository<Post, Long> {
                    OR (p.user.id <> :teacherId
                        AND NOT EXISTS (SELECT c.id FROM Comment c
                                        WHERE c.post = p AND c.user.id = :teacherId)))
+              AND (LOWER(COALESCE(p.title, '')) LIKE :keyword ESCAPE '!'
+                   OR LOWER(p.content) LIKE :keyword ESCAPE '!'
+                   OR LOWER(u.fullName) LIKE :keyword ESCAPE '!')
             """)
     Page<Long> findTeachingPostIds(@Param("teacherId") Long teacherId, @Param("courseId") Long courseId,
-                                   @Param("needsAnswer") boolean needsAnswer, Pageable pageable);
+                                   @Param("needsAnswer") boolean needsAnswer,
+                                   @Param("keyword") String keyword, Pageable pageable);
 
     @Query("SELECT p FROM Post p LEFT JOIN FETCH p.courses WHERE p.id IN :ids")
     List<Post> findAllWithCoursesByIdIn(@Param("ids") List<Long> ids);

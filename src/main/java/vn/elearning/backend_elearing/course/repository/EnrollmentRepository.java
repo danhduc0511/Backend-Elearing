@@ -18,6 +18,10 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     @Query("SELECT COUNT(e) > 0 FROM Enrollment e WHERE e.userId.id = :userId AND e.courseId.id = :courseId")
     boolean existsByUserIdAndCourseId(@Param("userId") Long userId, @Param("courseId") Long courseId);
 
+    // Trong các khóa đã cho, những khóa học viên đã ghi danh
+    @Query("SELECT e.courseId.id FROM Enrollment e WHERE e.userId.id = :userId AND e.courseId.id IN :courseIds")
+    List<Long> findEnrolledCourseIds(@Param("userId") Long userId, @Param("courseIds") Collection<Long> courseIds);
+
     @Query("SELECT e FROM Enrollment e WHERE e.userId.id = :userId AND e.courseId.id = :courseId")
     Optional<Enrollment> findByUserIdAndCourseId(@Param("userId") Long userId, @Param("courseId") Long courseId);
 

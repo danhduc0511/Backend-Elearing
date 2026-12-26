@@ -144,6 +144,17 @@ public class LessonServiceImpl implements LessonService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Lesson getViewableLesson(Long lessonId, Long userId) {
+        Lesson lesson = lessonRepository.findWithCourseById(lessonId)
+                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+        if (!canView(lesson, hasCourseAccess(lesson.getChapter().getCourse(), userId))) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        return lesson;
+    }
+
+    @Override
     @CacheEvict(cacheNames = {CacheNames.COURSE_LIST, CacheNames.COURSE_DETAIL}, allEntries = true)
     @Transactional
     public void deleteLesson(Long lessonId, Long userId) {
@@ -180,8 +191,13 @@ public class LessonServiceImpl implements LessonService {
                 .isPresent();
     }
 
+    // Có quyền với khóa, hoặc bài học thử
+    private boolean canView(Lesson lesson, boolean courseAccess) {
+        return courseAccess || Boolean.TRUE.equals(lesson.getIsFree());
+    }
+
     private LessonDetailResponse toLessonDetailResponse(Lesson lesson, boolean courseAccess) {
-        boolean canAccess = courseAccess || Boolean.TRUE.equals(lesson.getIsFree());
+        boolean canAccess = canView(lesson, courseAccess);
         return LessonDetailResponse.builder()
                 .id(lesson.getId().toString())
                 .name(lesson.getLessonName())

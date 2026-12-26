@@ -88,6 +88,8 @@ public enum ErrorCode {
     RATING_OWN_COURSE(8503, "Giảng viên không thể đánh giá khóa học của mình", HttpStatus.FORBIDDEN),
     RATING_REPLY_FORBIDDEN(8504, "Chỉ giảng viên của khóa học được trả lời đánh giá", HttpStatus.FORBIDDEN),
 
+    NOTE_NOT_FOUND(8600, "Không tìm thấy ghi chú", HttpStatus.NOT_FOUND),
+
     COURSE_ASSISTANT_AI_UNAVAILABLE(8300, "Trợ lý AI tạm thời không trả lời được, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
 
     ADMIN_CANNOT_MODIFY_SELF(9000, "Không thể tự khóa tài khoản của chính mình", HttpStatus.BAD_REQUEST),

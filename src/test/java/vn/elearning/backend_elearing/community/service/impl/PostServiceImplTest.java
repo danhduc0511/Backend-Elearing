@@ -4,6 +4,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import vn.elearning.backend_elearing.community.dto.request.CreatePostRequest;
 import vn.elearning.backend_elearing.community.dto.request.UpdatePostRequest;
 import vn.elearning.backend_elearing.community.dto.response.PostResponse;
@@ -43,6 +47,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PostServiceImplTest {
+    private final AuditLogService auditLogService = mock(AuditLogService.class);
     private UserRepository userRepository;
     private PostRepository postRepository;
     private HashtagRepository hashtagRepository;
@@ -54,9 +59,9 @@ class PostServiceImplTest {
     private NotificationPublisher publisher;
     private PostServiceImpl service;
 
-    private final User author = User.builder().id(42L).fullName("Student").avatarUrl("a.png").build();
+    private final User author = User.builder().id(42L).fullName("Student").email("student@x.vn").avatarUrl("a.png").build();
     private final User teacher = User.builder().id(7L).fullName("Teacher").build();
-    private final Course course = Course.builder().id(3L).teacher(teacher).build();
+    private final Course course = Course.builder().id(3L).title("SQL").teacher(teacher).build();
 
     @BeforeEach
     void setUp() {
@@ -70,7 +75,7 @@ class PostServiceImplTest {
         savedPostRepository = mock(SavedPostRepository.class);
         publisher = mock(NotificationPublisher.class);
         service = new PostServiceImpl(userRepository, postRepository, hashtagRepository, courseRepository,
-                enrollmentRepository, upvoteRepository, commentRepository, savedPostRepository, publisher);
+                enrollmentRepository, upvoteRepository, commentRepository, savedPostRepository, publisher, auditLogService);
     }
 
     @Test
@@ -195,6 +200,7 @@ class PostServiceImplTest {
         when(postRepository.findById(11L)).thenReturn(Optional.of(post));
 
         service.deletePost(42L, 11L);
+        verifyNoInteractions(auditLogService);
 
         verify(postRepository).delete(post);
     }
@@ -251,9 +257,13 @@ class PostServiceImplTest {
         post.addCourse(course);
         when(postRepository.findById(11L)).thenReturn(Optional.of(post));
 
+        post.setTitle("Bán khóa lậu");
+
         service.deletePost(7L, 11L);
 
         verify(postRepository).delete(post);
+        verify(auditLogService).record(AuditAction.POST_DELETED_BY_TEACHER, AuditTargetType.POST, 11L,
+                "Bán khóa lậu (tác giả: student@x.vn) | Khóa: SQL");
     }
 
     @Test
@@ -269,6 +279,18 @@ class PostServiceImplTest {
         verify(postRepository, never()).delete(any());
         assertEquals(1, post.getCourses().size());
         assertEquals(4L, post.getCourses().iterator().next().getCourse().getId());
+    }
+
+    @Test
+    void teachingPostsEscapeKeyword() {
+        when(postRepository.findTeachingPostIds(any(), any(), anyBoolean(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.getTeachingPosts(7L, 3L, false, " 50%_Off! ", 1, 20);
+        service.getTeachingPosts(7L, null, true, " ", 1, 20);
+
+        verify(postRepository).findTeachingPostIds(eq(7L), eq(3L), eq(false), eq("%50!%!_off!!%"), any());
+        verify(postRepository).findTeachingPostIds(eq(7L), eq(null), eq(true), eq("%"), any());
     }
 
     @Test

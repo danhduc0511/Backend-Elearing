@@ -3,6 +3,8 @@ package vn.elearning.backend_elearing.payments.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -11,13 +13,17 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import vn.elearning.backend_elearing.comon.dto.ApiResponse;
+import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.util.JwtUser;
 import vn.elearning.backend_elearing.payments.dto.request.CreatePaymentOrderRequest;
 import vn.elearning.backend_elearing.payments.dto.response.CreatePaymentOrderResult;
 import vn.elearning.backend_elearing.payments.dto.response.PaymentOrderResponse;
+import vn.elearning.backend_elearing.payments.dto.response.PaymentHistoryItemResponse;
+import vn.elearning.backend_elearing.payments.dto.response.PaymentOrderCountsResponse;
+import vn.elearning.backend_elearing.payments.enums.PaymentHistoryFilter;
 import vn.elearning.backend_elearing.payments.service.PaymentOrderService;
 
-/** Đơn thanh toán khóa học có phí: tạo (kèm QR SePay), xem trạng thái, hủy. */
+/** Đơn thanh toán khóa học có phí: tạo (kèm QR SePay), xem trạng thái, hủy, lịch sử của học viên. */
 @RestController
 @RequestMapping("/api/v1/payments/orders")
 @RequiredArgsConstructor
@@ -46,6 +52,24 @@ public class PaymentOrderController {
                 .message(result.created() ? "Tạo đơn thanh toán thành công" : "Bạn đang có đơn thanh toán chờ chuyển khoản")
                 .data(result.order())
                 .build());
+    }
+
+    @GetMapping
+    @Operation(summary = "Lịch sử thanh toán của tôi, mới nhất trước")
+    public ApiResponse<PageResponse<PaymentHistoryItemResponse>> getMyOrders(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "ALL") PaymentHistoryFilter filter,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size
+    ) {
+        return ApiResponse.success("Lấy lịch sử thanh toán thành công",
+                orderService.getMyOrders(JwtUser.userId(jwt), filter, page, size));
+    }
+
+    @GetMapping("/counts")
+    @Operation(summary = "Số đơn thanh toán của tôi theo từng bộ lọc")
+    public ApiResponse<PaymentOrderCountsResponse> countMyOrders(@AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Lấy số đơn thanh toán thành công", orderService.countMyOrders(JwtUser.userId(jwt)));
     }
 
     @GetMapping("/{code}")

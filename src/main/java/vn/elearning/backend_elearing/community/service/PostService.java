@@ -14,7 +14,7 @@ public interface PostService {
 
     /** Bài trong các khóa giảng viên dạy; courseId null = mọi khóa. */
     PageResponse<PostResponse> getTeachingPosts(
-            Long teacherId, Long courseId, boolean needsAnswer, int page, int size);
+            Long teacherId, Long courseId, boolean needsAnswer, String keyword, int page, int size);
 
     PostResponse getPost(Long postId, Long viewerId);
 

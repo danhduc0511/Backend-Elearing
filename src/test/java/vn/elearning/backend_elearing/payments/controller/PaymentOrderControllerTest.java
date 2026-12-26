@@ -3,6 +3,8 @@ package vn.elearning.backend_elearing.payments.controller;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -11,16 +13,21 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.exception.GlobalExceptionHandler;
 import vn.elearning.backend_elearing.payments.dto.response.CreatePaymentOrderResult;
 import vn.elearning.backend_elearing.payments.dto.response.PaymentOrderResponse;
+import vn.elearning.backend_elearing.payments.dto.response.PaymentHistoryItemResponse;
+import vn.elearning.backend_elearing.payments.dto.response.PaymentOrderCountsResponse;
+import vn.elearning.backend_elearing.payments.enums.PaymentHistoryFilter;
 import vn.elearning.backend_elearing.payments.enums.PaymentOrderStatus;
 import vn.elearning.backend_elearing.payments.service.PaymentOrderService;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -39,7 +46,7 @@ class PaymentOrderControllerTest {
             "demo-java-oop", new BigDecimal("499000"), PaymentOrderStatus.PENDING, false,
             new PaymentOrderResponse.Bank("MBBank", "0123456789", "NGUYEN VAN A"), "EDU7K2Q9XPA",
             "https://qr.sepay.vn/img?acc=0123456789&bank=MBBank&amount=499000&des=EDU7K2Q9XPA",
-            Instant.parse("2026-12-21T09:15:00Z"), null, Instant.parse("2026-12-21T09:00:00Z"));
+            Instant.parse("2026-12-21T09:15:00Z"), null, null, Instant.parse("2026-12-21T09:00:00Z"));
 
     @BeforeEach
     void setUp() {
@@ -135,5 +142,49 @@ class PaymentOrderControllerTest {
         mockMvc.perform(post("/api/v1/payments/orders/EDU7K2Q9XPA/cancel"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(9603));
+    }
+
+    // ---------- lịch sử thanh toán ----------
+
+    @Test
+    void history_defaultsToAllFirstPageOfTen() throws Exception {
+        PaymentHistoryItemResponse item = new PaymentHistoryItemResponse("EDUM4T8WHRC", 10L, "Lập trình Java OOP",
+                new BigDecimal("499000"), PaymentOrderStatus.EXPIRED, true,
+                Instant.parse("2026-12-21T09:15:00Z"), null, Instant.parse("2026-12-21T09:00:00Z"));
+        when(service.getMyOrders(USER_ID, PaymentHistoryFilter.ALL, 1, 10))
+                .thenReturn(new PageResponse<>(List.of(item), 1, 10, 1, 1));
+
+        mockMvc.perform(get("/api/v1/payments/orders"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].code").value("EDUM4T8WHRC"))
+                .andExpect(jsonPath("$.data.content[0].status").value("EXPIRED"))
+                .andExpect(jsonPath("$.data.content[0].canRetry").value(true));
+    }
+
+    @Test
+    void history_passesFilterAndPaging() throws Exception {
+        mockMvc.perform(get("/api/v1/payments/orders?filter=FAILED&page=2&size=50")).andExpect(status().isOk());
+
+        verify(service).getMyOrders(USER_ID, PaymentHistoryFilter.FAILED, 2, 50);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"filter=EXPIRED", "page=0", "size=0", "size=51", "page=abc"})
+    void history_invalidParams_return400WithoutCallingService(String query) throws Exception {
+        mockMvc.perform(get("/api/v1/payments/orders?" + query)).andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void counts_isNotTreatedAsOrderCode() throws Exception {
+        when(service.countMyOrders(USER_ID)).thenReturn(new PaymentOrderCountsResponse(6, 3, 1, 2));
+
+        mockMvc.perform(get("/api/v1/payments/orders/counts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.all").value(6))
+                .andExpect(jsonPath("$.data.failed").value(2));
+        verify(service, never()).getOrder(anyLong(), anyString());
     }
 }

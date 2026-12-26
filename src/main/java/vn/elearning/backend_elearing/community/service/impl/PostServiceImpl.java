@@ -7,12 +7,16 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import vn.elearning.backend_elearing.community.dto.request.CreatePostRequest;
 import vn.elearning.backend_elearing.community.dto.request.UpdatePostRequest;
 import vn.elearning.backend_elearing.community.dto.response.HashtagResponse;
 import vn.elearning.backend_elearing.community.dto.response.PostResponse;
 import vn.elearning.backend_elearing.community.entity.Hashtag;
 import vn.elearning.backend_elearing.community.entity.Post;
+import vn.elearning.backend_elearing.community.entity.PostCourse;
 import vn.elearning.backend_elearing.community.repository.CommentRepository;
 import vn.elearning.backend_elearing.community.repository.HashtagRepository;
 import vn.elearning.backend_elearing.community.repository.PostRepository;
@@ -35,9 +39,11 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -56,6 +62,7 @@ public class PostServiceImpl implements PostService {
     private final CommentRepository commentRepository;
     private final SavedPostRepository savedPostRepository;
     private final NotificationPublisher notificationPublisher;
+    private final AuditLogService auditLogService;
 
     @Override
     @Transactional
@@ -108,10 +115,11 @@ public class PostServiceImpl implements PostService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<PostResponse> getTeachingPosts(
-            Long teacherId, Long courseId, boolean needsAnswer, int page, int size) {
+            Long teacherId, Long courseId, boolean needsAnswer, String keyword, int page, int size) {
         Sort newest = Sort.by("createdAt", "id").descending();
         Pageable pageable = PageRequest.of(page - 1, size, needsAnswer ? newest : PINNED_FIRST.and(newest));
-        Page<Long> ids = postRepository.findTeachingPostIds(teacherId, courseId, needsAnswer, pageable);
+        Page<Long> ids = postRepository.findTeachingPostIds(
+                teacherId, courseId, needsAnswer, likePattern(keyword), pageable);
         List<Post> posts = ids.isEmpty() ? List.of()
                 : postRepository.findAllWithAssociationsByIdIn(ids.getContent(),
                         PageRequest.of(0, size, pageable.getSort())).getContent();
@@ -188,6 +196,7 @@ public class PostServiceImpl implements PostService {
             if (!post.isTaughtBy(userId)) {
                 throw new AppException(ErrorCode.FORBIDDEN);
             }
+            recordTeacherDelete(post, userId);
             post.getCourses().removeIf(postCourse -> postCourse.getCourse().isTaughtBy(userId));
             if (!post.getCourses().isEmpty()) {
                 postRepository.save(post);
@@ -195,6 +204,28 @@ public class PostServiceImpl implements PostService {
             }
         }
         postRepository.delete(post);
+    }
+
+    // Giảng viên xóa bài của người khác: ghi lại bài nào, của ai, ở khóa nào
+    private void recordTeacherDelete(Post post, Long teacherId) {
+        String name = post.getTitle() == null || post.getTitle().isBlank() ? post.getContent() : post.getTitle();
+        String courses = post.getCourses().stream()
+                .map(PostCourse::getCourse)
+                .filter(course -> course.isTaughtBy(teacherId))
+                .map(Course::getTitle)
+                .collect(Collectors.joining(", "));
+        auditLogService.record(AuditAction.POST_DELETED_BY_TEACHER, AuditTargetType.POST, post.getId(),
+                NotificationParams.snippet(name) + " (tác giả: " + post.getUser().getEmail() + ") | Khóa: " + courses);
+    }
+
+    // Không có từ khóa thì khớp mọi bài; ký tự đặc biệt của LIKE được thoát bằng '!'
+    private static String likePattern(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return "%";
+        }
+        String escaped = keyword.strip().toLowerCase(Locale.ROOT)
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return "%" + escaped + "%";
     }
 
     @Override

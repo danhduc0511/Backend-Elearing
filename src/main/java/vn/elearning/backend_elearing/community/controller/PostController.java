@@ -72,10 +72,11 @@ public class PostController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(required = false) @Positive Long courseId,
             @RequestParam(defaultValue = "false") boolean needsAnswer,
+            @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
         return ApiResponse.success("Lấy bài viết trong khóa mình dạy thành công",
-                postService.getTeachingPosts(getUserId(jwt), courseId, needsAnswer, page, size));
+                postService.getTeachingPosts(getUserId(jwt), courseId, needsAnswer, keyword, page, size));
     }
 
     @GetMapping("/{postId}")

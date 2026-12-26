@@ -3,6 +3,9 @@ package vn.elearning.backend_elearing.community.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import vn.elearning.backend_elearing.community.dto.request.CreateCommentRequest;
 import vn.elearning.backend_elearing.community.dto.request.UpdateCommentRequest;
 import vn.elearning.backend_elearing.community.dto.response.CommentResponse;
@@ -38,6 +41,7 @@ public class CommentServiceImpl implements CommentService {
     private final PostRepository postRepository;
     private final LessonRepository lessonRepository;
     private final NotificationPublisher notificationPublisher;
+    private final AuditLogService auditLogService;
 
     @Transactional
     public CommentResponse createComment(CreateCommentRequest request,Long userId) {
@@ -175,6 +179,11 @@ public class CommentServiceImpl implements CommentService {
         boolean taught = comment.getPost() != null && comment.getPost().isTaughtBy(userId);
         if (!taught && !Objects.equals(comment.getUser().getId(), userId)) {
             throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        if (!Objects.equals(comment.getUser().getId(), userId)) {
+            auditLogService.record(AuditAction.COMMENT_DELETED_BY_TEACHER, AuditTargetType.COMMENT, commentId,
+                    NotificationParams.snippet(comment.getContent())
+                            + " (tác giả: " + comment.getUser().getEmail() + ")");
         }
         // Trả lời bên dưới bị xóa theo (ON DELETE CASCADE ở DB)
         commentRepository.delete(comment);

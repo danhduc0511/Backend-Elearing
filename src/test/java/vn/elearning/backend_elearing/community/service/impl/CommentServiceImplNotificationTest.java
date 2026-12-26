@@ -3,6 +3,9 @@ package vn.elearning.backend_elearing.community.service.impl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import vn.elearning.backend_elearing.audit.enums.AuditAction;
+import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
+import vn.elearning.backend_elearing.audit.service.AuditLogService;
 import vn.elearning.backend_elearing.community.dto.request.CreateCommentRequest;
 import vn.elearning.backend_elearing.community.entity.Comment;
 import vn.elearning.backend_elearing.community.entity.Post;
@@ -37,6 +40,7 @@ class CommentServiceImplNotificationTest {
     private final User actor = User.builder().id(1L).fullName("Nguoi Binh Luan").build();
     private final User postOwner = User.builder().id(2L).fullName("Chu Bai").build();
     private final User parentOwner = User.builder().id(3L).fullName("Chu Binh Luan").build();
+    private final AuditLogService auditLogService = mock(AuditLogService.class);
     private Post post;
 
     @BeforeEach
@@ -46,7 +50,7 @@ class CommentServiceImplNotificationTest {
         postRepository = mock(PostRepository.class);
         lessonRepository = mock(LessonRepository.class);
         publisher = mock(NotificationPublisher.class);
-        service = new CommentServiceImpl(commentRepository, userRepository, postRepository, lessonRepository, publisher);
+        service = new CommentServiceImpl(commentRepository, userRepository, postRepository, lessonRepository, publisher, auditLogService);
 
         post = new Post();
         post.setId(50L);
@@ -91,6 +95,7 @@ class CommentServiceImplNotificationTest {
         verify(commentRepository, never()).delete(any());
         service.deleteComment(7L, 70L);
         verify(commentRepository).delete(comment);
+        verify(auditLogService).record(eq(AuditAction.COMMENT_DELETED_BY_TEACHER), eq(AuditTargetType.COMMENT), eq(70L), any());
     }
 
     @Test

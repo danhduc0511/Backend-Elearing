@@ -6,6 +6,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.entity.Course;
@@ -14,10 +16,14 @@ import vn.elearning.backend_elearing.course.repository.CourseRepository;
 import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
 import vn.elearning.backend_elearing.payments.config.SepayProperties;
 import vn.elearning.backend_elearing.payments.dto.response.CreatePaymentOrderResult;
+import vn.elearning.backend_elearing.payments.dto.response.PaymentHistoryItemResponse;
 import vn.elearning.backend_elearing.payments.dto.response.PaymentOrderResponse;
 import vn.elearning.backend_elearing.payments.entity.PaymentOrder;
+import vn.elearning.backend_elearing.payments.entity.SepayTransaction;
+import vn.elearning.backend_elearing.payments.enums.PaymentHistoryFilter;
 import vn.elearning.backend_elearing.payments.enums.PaymentOrderStatus;
 import vn.elearning.backend_elearing.payments.repository.PaymentOrderRepository;
+import vn.elearning.backend_elearing.payments.repository.SepayTransactionRepository;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
@@ -26,12 +32,14 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class PaymentOrderServiceImplTest {
@@ -41,6 +49,7 @@ class PaymentOrderServiceImplTest {
     private static final Instant NOW = Instant.parse("2026-12-21T09:00:00Z");
 
     private PaymentOrderRepository orderRepository;
+    private SepayTransactionRepository transactionRepository;
     private CourseRepository courseRepository;
     private EnrollmentRepository enrollmentRepository;
     private UserRepository userRepository;
@@ -51,12 +60,13 @@ class PaymentOrderServiceImplTest {
     @BeforeEach
     void setUp() {
         orderRepository = mock(PaymentOrderRepository.class);
+        transactionRepository = mock(SepayTransactionRepository.class);
         courseRepository = mock(CourseRepository.class);
         enrollmentRepository = mock(EnrollmentRepository.class);
         userRepository = mock(UserRepository.class);
         SepayProperties sepay = new SepayProperties("key", "0123456789", "MBBank", "NGUYEN VAN A",
                 null, null, Duration.ofMinutes(15));
-        service = new PaymentOrderServiceImpl(orderRepository, courseRepository, enrollmentRepository,
+        service = new PaymentOrderServiceImpl(orderRepository, transactionRepository, courseRepository, enrollmentRepository,
                 userRepository, sepay, Clock.fixed(NOW, ZoneOffset.UTC));
 
         student = User.builder().id(STUDENT_ID).fullName("Lê Thu Hà").build();
@@ -268,6 +278,123 @@ class PaymentOrderServiceImplTest {
 
         assertError(() -> service.cancelOrder(STUDENT_ID, "EDUAAAA2222"), ErrorCode.PAYMENT_ORDER_NOT_PENDING);
         assertThat(order.getStatus()).isEqualTo(PaymentOrderStatus.PAID);
+    }
+
+    // ---------- mã giao dịch ngân hàng ----------
+
+    @Test
+    void getOrder_paidOrder_hasBankReference() {
+        PaymentOrder order = paidOrder();
+        when(orderRepository.findByCode("EDUAAAA2222")).thenReturn(Optional.of(order));
+        when(transactionRepository.findBySepayId(92704L))
+                .thenReturn(Optional.of(SepayTransaction.builder().referenceCode("FT26355123456").build()));
+
+        assertThat(service.getOrder(STUDENT_ID, "EDUAAAA2222").bankReference()).isEqualTo("FT26355123456");
+    }
+
+    @Test
+    void getOrder_paidOrderWithBlankReference_returnsNull() {
+        when(orderRepository.findByCode("EDUAAAA2222")).thenReturn(Optional.of(paidOrder()));
+        when(transactionRepository.findBySepayId(92704L))
+                .thenReturn(Optional.of(SepayTransaction.builder().referenceCode(" ").build()));
+
+        assertThat(service.getOrder(STUDENT_ID, "EDUAAAA2222").bankReference()).isNull();
+    }
+
+    @Test
+    void getOrder_pendingOrder_doesNotLookUpTransaction() {
+        when(orderRepository.findByCode("EDUAAAA2222"))
+                .thenReturn(Optional.of(pendingOrder("EDUAAAA2222", NOW.plusSeconds(60))));
+
+        assertThat(service.getOrder(STUDENT_ID, "EDUAAAA2222").bankReference()).isNull();
+        verifyNoInteractions(transactionRepository);
+    }
+
+    // ---------- lịch sử thanh toán ----------
+
+    @Test
+    void history_pendingAtExpiry_reportedExpiredWithoutWritingDb() {
+        PaymentOrder order = pendingOrder("EDUAAAA2222", NOW);
+        historyReturns(order);
+
+        PaymentHistoryItemResponse item = onlyHistoryItem();
+
+        assertThat(item.status()).isEqualTo(PaymentOrderStatus.EXPIRED);
+        assertThat(item.canRetry()).isTrue();
+        assertThat(item.amount().scale()).isZero();
+        assertThat(order.getStatus()).isEqualTo(PaymentOrderStatus.PENDING);
+        verify(orderRepository, never()).save(any());
+    }
+
+    @Test
+    void history_validPendingOrder_noRetryAndNoExtraQueries() {
+        historyReturns(pendingOrder("EDUAAAA2222", NOW.plusSeconds(1)));
+
+        PaymentHistoryItemResponse item = onlyHistoryItem();
+
+        assertThat(item.status()).isEqualTo(PaymentOrderStatus.PENDING);
+        assertThat(item.canRetry()).isFalse();
+        verifyNoInteractions(enrollmentRepository);
+        verify(orderRepository, never()).findLatestIdsByCourse(any(), any());
+    }
+
+    @Test
+    void history_cancelledOrder_noRetry() {
+        PaymentOrder order = pendingOrder("EDUAAAA2222", NOW.minusSeconds(60));
+        order.setStatus(PaymentOrderStatus.CANCELLED);
+        historyReturns(order);
+
+        assertThat(onlyHistoryItem().canRetry()).isFalse();
+    }
+
+    @Test
+    void history_alreadyEnrolled_noRetry() {
+        historyReturns(pendingOrder("EDUAAAA2222", NOW));
+        when(enrollmentRepository.findEnrolledCourseIds(eq(STUDENT_ID), any())).thenReturn(List.of(COURSE_ID));
+
+        assertThat(onlyHistoryItem().canRetry()).isFalse();
+    }
+
+    @Test
+    void history_newerOrderExists_noRetry() {
+        historyReturns(pendingOrder("EDUAAAA2222", NOW));
+        when(orderRepository.findLatestIdsByCourse(eq(STUDENT_ID), any())).thenReturn(List.of(2L));
+
+        assertThat(onlyHistoryItem().canRetry()).isFalse();
+    }
+
+    @Test
+    void history_courseNoLongerSold_noRetry() {
+        historyReturns(pendingOrder("EDUAAAA2222", NOW));
+
+        course.setCourseStaus(CourseStaus.UNPUBLISHED);
+        assertThat(onlyHistoryItem().canRetry()).isFalse();
+
+        course.setCourseStaus(CourseStaus.PUBLISHED);
+        course.setPrice(BigDecimal.ZERO);
+        assertThat(onlyHistoryItem().canRetry()).isFalse();
+    }
+
+    // Lịch sử có đúng một đơn (id 1) và đó cũng là đơn mới nhất của khóa
+    private void historyReturns(PaymentOrder order) {
+        when(orderRepository.findHistory(STUDENT_ID, "ALL", NOW, PageRequest.of(0, 10)))
+                .thenReturn(new PageImpl<>(List.of(order), PageRequest.of(0, 10), 1));
+        when(orderRepository.findLatestIdsByCourse(eq(STUDENT_ID), any())).thenReturn(List.of(1L));
+    }
+
+    private PaymentHistoryItemResponse onlyHistoryItem() {
+        var page = service.getMyOrders(STUDENT_ID, PaymentHistoryFilter.ALL, 1, 10);
+        assertThat(page.page()).isEqualTo(1);
+        assertThat(page.content()).hasSize(1);
+        return page.content().get(0);
+    }
+
+    private PaymentOrder paidOrder() {
+        PaymentOrder order = pendingOrder("EDUAAAA2222", NOW.plusSeconds(60));
+        order.setStatus(PaymentOrderStatus.PAID);
+        order.setPaidAt(NOW);
+        order.setSepayTransactionId(92704L);
+        return order;
     }
 
     private PaymentOrder pendingOrder(String code, Instant expiresAt) {

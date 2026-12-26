@@ -1,8 +1,11 @@
 package vn.elearning.backend_elearing.payments.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.course.entity.Course;
@@ -11,10 +14,15 @@ import vn.elearning.backend_elearing.course.repository.CourseRepository;
 import vn.elearning.backend_elearing.course.repository.EnrollmentRepository;
 import vn.elearning.backend_elearing.payments.config.SepayProperties;
 import vn.elearning.backend_elearing.payments.dto.response.CreatePaymentOrderResult;
+import vn.elearning.backend_elearing.payments.dto.response.PaymentHistoryItemResponse;
+import vn.elearning.backend_elearing.payments.dto.response.PaymentOrderCountsResponse;
 import vn.elearning.backend_elearing.payments.dto.response.PaymentOrderResponse;
 import vn.elearning.backend_elearing.payments.entity.PaymentOrder;
+import vn.elearning.backend_elearing.payments.entity.SepayTransaction;
+import vn.elearning.backend_elearing.payments.enums.PaymentHistoryFilter;
 import vn.elearning.backend_elearing.payments.enums.PaymentOrderStatus;
 import vn.elearning.backend_elearing.payments.repository.PaymentOrderRepository;
+import vn.elearning.backend_elearing.payments.repository.SepayTransactionRepository;
 import vn.elearning.backend_elearing.payments.service.PaymentOrderService;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
@@ -26,7 +34,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +50,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final PaymentOrderRepository orderRepository;
+    private final SepayTransactionRepository transactionRepository;
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final UserRepository userRepository;
@@ -80,8 +92,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 .code(newCode())
                 .user(user)
                 .course(course)
-                // VND không có phần lẻ; làm tròn lên để không bao giờ thu thiếu
-                .amount(course.getPrice().setScale(0, RoundingMode.CEILING))
+                .amount(wholeVnd(course.getPrice()))
                 .status(PaymentOrderStatus.PENDING)
                 .expiresAt(now.plus(sepay.orderTtl()))
                 .build();
@@ -112,6 +123,59 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         return toResponse(order, enrollmentRepository.existsByUserIdAndCourseId(userId, order.getCourse().getId()));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<PaymentHistoryItemResponse> getMyOrders(Long userId, PaymentHistoryFilter filter, int page, int size) {
+        Instant now = clock.instant();
+        Page<PaymentOrder> orders = orderRepository
+                .findHistory(userId, filter.name(), now, PageRequest.of(page - 1, size));
+
+        // Chỉ khóa có đơn hết hạn mới cần xét mua lại; tính cho cả trang, không query từng dòng
+        Set<Long> retryCourseIds = orders.stream()
+                .filter(order -> statusAt(order, now) == PaymentOrderStatus.EXPIRED && isOnSale(order.getCourse()))
+                .map(order -> order.getCourse().getId())
+                .collect(Collectors.toSet());
+        Set<Long> enrolledCourseIds = retryCourseIds.isEmpty() ? Set.of()
+                : Set.copyOf(enrollmentRepository.findEnrolledCourseIds(userId, retryCourseIds));
+        Set<Long> latestOrderIds = retryCourseIds.isEmpty() ? Set.of()
+                : Set.copyOf(orderRepository.findLatestIdsByCourse(userId, retryCourseIds));
+
+        List<PaymentHistoryItemResponse> items = orders.stream().map(order -> {
+            Course course = order.getCourse();
+            PaymentOrderStatus status = statusAt(order, now);
+            boolean canRetry = status == PaymentOrderStatus.EXPIRED
+                    && retryCourseIds.contains(course.getId())
+                    && !enrolledCourseIds.contains(course.getId())
+                    && latestOrderIds.contains(order.getId());
+            return new PaymentHistoryItemResponse(order.getCode(), course.getId(), course.getTitle(),
+                    wholeVnd(order.getAmount()), status, canRetry,
+                    order.getExpiresAt(), order.getPaidAt(), order.getCreatedAt());
+        }).toList();
+        return PageResponse.from(orders, items);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PaymentOrderCountsResponse countMyOrders(Long userId) {
+        return orderRepository.countHistory(userId, clock.instant());
+    }
+
+    private static boolean isOnSale(Course course) {
+        return course.getCourseStaus() == CourseStaus.PUBLISHED
+                && course.getPrice() != null && course.getPrice().compareTo(BigDecimal.ZERO) > 0;
+    }
+
+    // Trạng thái thật tại thời điểm now, không ghi DB
+    private static PaymentOrderStatus statusAt(PaymentOrder order, Instant now) {
+        return order.getStatus() == PaymentOrderStatus.PENDING && !now.isBefore(order.getExpiresAt())
+                ? PaymentOrderStatus.EXPIRED : order.getStatus();
+    }
+
+    // VND không có phần lẻ; làm tròn lên để không bao giờ thu thiếu
+    private static BigDecimal wholeVnd(BigDecimal amount) {
+        return amount.setScale(0, RoundingMode.CEILING);
+    }
+
     private PaymentOrder findOwnOrder(Long userId, String code) {
         String normalized = code == null ? "" : code.trim().toUpperCase();
         return orderRepository.findByCode(normalized)
@@ -121,8 +185,9 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
 
     // Hết hạn tính khi đọc, không có job chạy nền
     private void expireIfDue(PaymentOrder order) {
-        if (order.getStatus() == PaymentOrderStatus.PENDING && !clock.instant().isBefore(order.getExpiresAt())) {
-            order.setStatus(PaymentOrderStatus.EXPIRED);
+        PaymentOrderStatus status = statusAt(order, clock.instant());
+        if (status != order.getStatus()) {
+            order.setStatus(status);
             orderRepository.save(order);
         }
     }
@@ -142,7 +207,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
 
     private PaymentOrderResponse toResponse(PaymentOrder order, boolean enrolled) {
         Course course = order.getCourse();
-        BigDecimal amount = order.getAmount().setScale(0, RoundingMode.CEILING);
+        BigDecimal amount = wholeVnd(order.getAmount());
         boolean pending = order.getStatus() == PaymentOrderStatus.PENDING;
         return new PaymentOrderResponse(
                 order.getCode(),
@@ -157,8 +222,20 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 pending ? qrUrl(amount, order.getCode()) : null,
                 order.getExpiresAt(),
                 order.getPaidAt(),
+                bankReference(order),
                 order.getCreatedAt()
         );
+    }
+
+    // Chỉ tra khi đơn đã trả: lúc chờ tiền FE hỏi mỗi 3 giây, không tốn thêm query
+    private String bankReference(PaymentOrder order) {
+        if (order.getStatus() != PaymentOrderStatus.PAID || order.getSepayTransactionId() == null) {
+            return null;
+        }
+        return transactionRepository.findBySepayId(order.getSepayTransactionId())
+                .map(SepayTransaction::getReferenceCode)
+                .filter(reference -> !reference.isBlank())
+                .orElse(null);
     }
 
     private String qrUrl(BigDecimal amount, String content) {
