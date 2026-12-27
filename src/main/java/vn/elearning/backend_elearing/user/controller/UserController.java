@@ -21,6 +21,7 @@ import vn.elearning.backend_elearing.comon.dto.ApiResponse;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.user.dto.request.CreateUserRequest;
 import vn.elearning.backend_elearing.user.dto.request.UpdateUserRequest;
+import vn.elearning.backend_elearing.user.dto.response.MyProfileResponse;
 import vn.elearning.backend_elearing.user.dto.response.UserResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import vn.elearning.backend_elearing.user.service.UserService;
@@ -47,6 +48,12 @@ public class UserController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String direction) {
         return ApiResponse.success("Lấy danh sách người dùng thành công", userService.getAllUser(page, size, sortBy, direction));
+    }
+
+    @GetMapping("/me")
+    @Operation(summary = "Get the authenticated user's profile")
+    public ApiResponse<MyProfileResponse> getMe(@AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Lấy hồ sơ của tôi thành công", userService.getMe(Long.valueOf(jwt.getSubject())));
     }
 
     @GetMapping("/{id}")

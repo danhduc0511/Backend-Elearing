@@ -19,6 +19,7 @@ import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.service.FileService;
 import vn.elearning.backend_elearing.user.dto.request.CreateUserRequest;
 import vn.elearning.backend_elearing.user.dto.request.UpdateUserRequest;
+import vn.elearning.backend_elearing.user.dto.response.MyProfileResponse;
 import vn.elearning.backend_elearing.user.dto.response.UserResponse;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.enums.UserStatus;
@@ -132,6 +133,27 @@ public class UserServiceImpl implements UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         return toUserResponse(user);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MyProfileResponse getMe(Long userId) {
+        User user = userRepository.findById(userId)
+                .filter(found -> found.getStatus() == UserStatus.ACTIVE)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        return MyProfileResponse.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getFullName())
+                .phoneNumber(user.getPhoneNumber())
+                .birthDate(user.getBirthDate())
+                .bio(user.getBio())
+                .avatarUrl(user.getAvatarUrl())
+                .role(user.getRole().name())
+                .userStatus(user.getStatus().name())
+                .createdAt(user.getCreatedAt())
+                .updatedAt(user.getUpdatedAt())
+                .build();
     }
 
     @Override

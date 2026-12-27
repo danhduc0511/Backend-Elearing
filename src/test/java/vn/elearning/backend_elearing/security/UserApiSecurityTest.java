@@ -103,6 +103,21 @@ class UserApiSecurityTest {
         verify(userService, never()).deleteUser(anyLong());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"STUDENT", "TEACHER", "ADMIN"})
+    void everyRole_canGetOwnProfile(String role) throws Exception {
+        mockMvc.perform(get("/api/v1/users/me").header("Authorization", bearer(role)))
+                .andExpect(status().isOk());
+        verify(userService).getMe(1L);
+    }
+
+    @Test
+    void anonymous_cannotGetOwnProfile() throws Exception {
+        mockMvc.perform(get("/api/v1/users/me"))
+                .andExpect(status().isUnauthorized());
+        verify(userService, never()).getMe(anyLong());
+    }
+
     @Test
     void student_canStillGetUserById() throws Exception {
         mockMvc.perform(get("/api/v1/users/5").header("Authorization", bearer("STUDENT")))

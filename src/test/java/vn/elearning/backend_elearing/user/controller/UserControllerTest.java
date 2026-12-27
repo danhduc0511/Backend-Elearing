@@ -24,6 +24,7 @@ import vn.elearning.backend_elearing.auth.repository.TokenRepository;
 import vn.elearning.backend_elearing.security.UserAccessChecker;
 import vn.elearning.backend_elearing.user.service.impl.UserServiceImpl;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
@@ -73,6 +74,21 @@ class UserControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(7))
                 .andExpect(jsonPath("$.data.avatarUrl").value(AVATAR));
+    }
+
+    @Test
+    void getMeReturnsProfileOfTokenOwner() throws Exception {
+        UserRepository repository = mock(UserRepository.class);
+        User user = User.builder().id(7L).email("me@example.com").fullName("Nguyễn Minh Anh")
+                .birthDate(LocalDate.of(2005, 1, 31)).build();
+        when(repository.findById(7L)).thenReturn(Optional.of(user));
+
+        updateMockMvc(repository).perform(get("/api/v1/users/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(7))
+                .andExpect(jsonPath("$.data.fullName").value("Nguyễn Minh Anh"))
+                .andExpect(jsonPath("$.data.birthDate").value("2005-01-31"))
+                .andExpect(jsonPath("$.data.password").doesNotExist());
     }
 
     @Test

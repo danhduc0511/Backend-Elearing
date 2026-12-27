@@ -117,6 +117,15 @@ class UserServiceImplTest {
     }
 
     @Test
+    void getMeRejectsInactiveUser() {
+        user.setStatus(UserStatus.INACTIVE);
+
+        AppException exception = assertThrows(AppException.class, () -> userService.getMe(7L));
+
+        assertEquals(ErrorCode.USER_NOT_FOUND, exception.getErrorCode());
+    }
+
+    @Test
     void deletesOldAvatarOnCloudinaryWhenAvatarChanges() {
         String oldAvatar = "https://res.cloudinary.com/demo/image/upload/v1700000000/elearing/images/old.png";
         user.setAvatarUrl(oldAvatar);
