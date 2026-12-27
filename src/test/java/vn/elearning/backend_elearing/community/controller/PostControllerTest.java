@@ -155,6 +155,29 @@ class PostControllerTest {
     }
 
     @Test
+    void listsSavedPostsOfJwtUser() throws Exception {
+        when(service.getSavedPosts(42L, 2, 5))
+                .thenReturn(new PageResponse<>(List.of(postResponse()), 2, 5, 6, 2));
+
+        mockMvc.perform(get("/api/v1/posts/saved")
+                        .param("page", "2").param("size", "5").param("userId", "99"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].id").value(11))
+                .andExpect(jsonPath("$.data.totalElements").value(6));
+
+        verify(service).getSavedPosts(42L, 2, 5);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,10", "1,0", "1,51"})
+    void rejectsInvalidSavedPostsPaging(String page, String size) throws Exception {
+        mockMvc.perform(get("/api/v1/posts/saved").param("page", page).param("size", size))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void listsMyPostsWithRequestedPageAndSort() throws Exception {
         when(service.getMyPosts(42L, 2, 5, "id", "asc"))
                 .thenReturn(new PageResponse<>(List.of(postResponse()), 2, 5, 6, 2));
@@ -212,6 +235,8 @@ class PostControllerTest {
         mockMvc.perform(get("/api/v1/posts/me"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
+        mockMvc.perform(get("/api/v1/posts/saved"))
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(service);
     }

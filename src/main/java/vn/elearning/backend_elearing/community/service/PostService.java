@@ -28,6 +28,9 @@ public interface PostService {
 
     PageResponse<PostResponse> getMyPosts(Long userId, int page, int size, String sortBy, String direction);
 
+    /** Bài người dùng đã lưu, lưu gần nhất trước. */
+    PageResponse<PostResponse> getSavedPosts(Long userId, int page, int size);
+
     PageResponse<PostResponse> getPostsByUserId(
             Long userId, Long viewerId, int page, int size, String sortBy, String direction);
 }

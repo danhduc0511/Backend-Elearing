@@ -1,5 +1,7 @@
 package vn.elearning.backend_elearing.community.repository;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,4 +19,8 @@ public interface SavedPostRepository extends JpaRepository<SavedPost, Long> {
 
     @Query("SELECT s.post.id FROM SavedPost s WHERE s.user.id = :userId AND s.post.id IN :postIds")
     List<Long> findPostIdsSavedBy(@Param("userId") Long userId, @Param("postIds") Collection<Long> postIds);
+
+    // Bài lưu gần nhất trước
+    @Query("SELECT s.post.id FROM SavedPost s WHERE s.user.id = :userId ORDER BY s.createdAt DESC, s.id DESC")
+    Page<Long> findSavedPostIds(@Param("userId") Long userId, Pageable pageable);
 }

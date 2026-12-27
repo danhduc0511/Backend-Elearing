@@ -2,7 +2,9 @@ package vn.elearning.backend_elearing.community.service.impl;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import vn.elearning.backend_elearing.audit.enums.AuditAction;
 import vn.elearning.backend_elearing.audit.enums.AuditTargetType;
@@ -100,6 +102,32 @@ class PostServiceImplTest {
         assertEquals(2L, response.commentCount());
         assertTrue(response.isUpvoted());
         assertFalse(response.isSaved());
+    }
+
+    @Test
+    void savedPostsKeepSaveOrderAndPaging() {
+        when(savedPostRepository.findSavedPostIds(99L, PageRequest.of(1, 2)))
+                .thenReturn(new PageImpl<>(List.of(5L, 11L), PageRequest.of(1, 2), 5));
+        when(postRepository.findAllWithAssociationsByIdIn(any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(post(11L, author), post(5L, author))));
+        when(savedPostRepository.findPostIdsSavedBy(99L, List.of(5L, 11L))).thenReturn(List.of(5L, 11L));
+
+        PageResponse<PostResponse> page = service.getSavedPosts(99L, 2, 2);
+
+        assertEquals(List.of(5L, 11L), page.content().stream().map(PostResponse::id).toList());
+        assertTrue(page.content().stream().allMatch(PostResponse::isSaved));
+        assertEquals(2, page.page());
+        assertEquals(5, page.totalElements());
+        assertEquals(3, page.totalPages());
+    }
+
+    @Test
+    void noSavedPostsReturnsEmptyPageWithoutLoadingPosts() {
+        when(savedPostRepository.findSavedPostIds(99L, PageRequest.of(0, 10))).thenReturn(Page.empty());
+
+        assertTrue(service.getSavedPosts(99L, 1, 10).content().isEmpty());
+
+        verify(postRepository, never()).findAllWithAssociationsByIdIn(any(), any());
     }
 
     @Test

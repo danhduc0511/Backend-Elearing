@@ -36,6 +36,7 @@ import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -241,6 +242,25 @@ public class PostServiceImpl implements PostService {
         Pageable pageable = pageable(page, size, sortBy, direction);
         List<Long> postIds = postRepository.findPostIdByUserId(userId);
         return toPageResponse(postRepository.findAllWithAssociationsByIdIn(postIds, pageable), viewerId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<PostResponse> getSavedPosts(Long userId, int page, int size) {
+        Page<Long> ids = savedPostRepository.findSavedPostIds(userId, PageRequest.of(page - 1, size));
+        // Truy vấn IN không giữ thứ tự: xếp lại theo lúc lưu
+        List<Post> posts = ids.isEmpty() ? List.of()
+                : postRepository.findAllWithAssociationsByIdIn(ids.getContent(), PageRequest.of(0, size))
+                        .getContent().stream()
+                        .sorted(Comparator.comparingInt(post -> ids.getContent().indexOf(post.getId())))
+                        .toList();
+        return PageResponse.<PostResponse>builder()
+                .content(toPostResponses(posts, userId))
+                .page(page)
+                .size(size)
+                .totalElements(ids.getTotalElements())
+                .totalPages(ids.getTotalPages())
+                .build();
     }
 
     private Pageable pageable(int page, int size, String sortBy, String direction) {

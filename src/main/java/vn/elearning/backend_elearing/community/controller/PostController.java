@@ -129,6 +129,16 @@ public class PostController {
                 postService.getMyPosts(getUserId(jwt), page, size, sortBy, direction));
     }
 
+    @GetMapping("/saved")
+    @Operation(summary = "Get posts saved by the authenticated user, latest saved first")
+    public ApiResponse<PageResponse<PostResponse>> getSavedPosts(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
+        return ApiResponse.success("Lấy danh sách bài viết đã lưu thành công",
+                postService.getSavedPosts(getUserId(jwt), page, size));
+    }
+
     @GetMapping("/users/{userId}")
     @Operation(summary = "Get posts by user")
     public ApiResponse<List<PostResponse>> getPostsByUserId(
