@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: elearning
+    folder: eLearning
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

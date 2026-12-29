@@ -83,3 +83,22 @@ rate-limit:
       refill-period: 1s
       paths:
         - /api/v1/**
+
+# Metric cho Prometheus (docker-compose.monitoring.yml), đọc tại /actuator/prometheus
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    tags:
+      application: elearning
+    distribution:
+      # Cần cho độ trễ p95 trên Grafana
+      percentiles-histogram:
+        http.server.requests: true
+
+# Tài khoản Prometheus dùng để đọc metric (security/MetricsSecurityConfig). Không đặt mật khẩu thì không ai đọc được
+monitoring:
+  username: ${METRICS_USERNAME:prometheus}
+  password: ${METRICS_PASSWORD:}

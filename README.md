@@ -30,6 +30,7 @@ Frontend: [Fe-Elearing](https://github.com/danhduc0511/Fe-Elearing)
 | AI | Spring AI, API tương thích OpenAI (mặc định Groq) |
 | Lưu file | Cloudinary |
 | Chạy code | Piston |
+| Giám sát | Actuator, Micrometer, Prometheus, Grafana |
 | Tài liệu API | springdoc OpenAPI (Swagger UI) |
 
 ## Cài đặt
@@ -131,6 +132,29 @@ foreach ($name in $packages.Keys) {
 ```
 
 Phiên bản phải khớp `code-runner.languages` trong `application.yaml`.
+
+### 7. Bật giám sát (tùy chọn)
+
+Thêm vào `.env`:
+
+```dotenv
+METRICS_PASSWORD=dat-mat-khau-cua-ban
+GRAFANA_ADMIN_PASSWORD=dat-mat-khau-cua-ban
+# Cổng backend đang chạy, mặc định 8080
+BACKEND_PORT=8080
+```
+
+Khởi động lại backend để nhận `METRICS_PASSWORD`, rồi chạy:
+
+```powershell
+docker compose -f docker-compose.monitoring.yml up -d
+```
+
+- Grafana: http://localhost:3001, tài khoản `admin`, mở sẵn dashboard "Backend eLearning".
+- Prometheus: http://localhost:9090, trạng thái kết nối ở mục Status → Target health.
+- Backend xuất metric tại `/actuator/prometheus`, chỉ tài khoản `METRICS_USERNAME` (mặc định `prometheus`) đọc được. Chưa đặt `METRICS_PASSWORD` thì mọi request nhận 401.
+- Đổi `BACKEND_PORT` hoặc `METRICS_PASSWORD` thì chạy lại lệnh trên kèm `--force-recreate`.
+- `GRAFANA_ADMIN_PASSWORD` chỉ có tác dụng ở lần chạy đầu; sau đó đổi mật khẩu trong Grafana.
 
 ## Dùng API
 

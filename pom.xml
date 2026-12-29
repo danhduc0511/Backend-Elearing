@@ -99,6 +99,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Xuất metric của Actuator theo định dạng Prometheus: /actuator/prometheus -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+            <scope>runtime</scope>
+        </dependency>
         <!-- Redis: cache in-memory (client Lettuce + RedisTemplate) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
