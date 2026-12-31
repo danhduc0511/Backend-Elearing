@@ -76,6 +76,7 @@ rate-limit:
       paths:
         - POST /api/v1/ai/course-assistant/chat
         - POST /api/v1/self-study/reviews/*/explain
+        - POST /api/v1/admin/audit-logs/anomaly-analysis
     - name: default
       by: USER
       capacity: 60

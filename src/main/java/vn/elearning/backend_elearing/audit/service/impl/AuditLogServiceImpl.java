@@ -26,6 +26,7 @@ import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.util.ClientIp;
+import vn.elearning.backend_elearing.ratelimit.RateLimitProperties;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
 
@@ -44,6 +45,8 @@ public class AuditLogServiceImpl implements AuditLogService {
 
     private final AuditLogRepository auditLogRepository;
     private final UserRepository userRepository;
+    // Dùng chung cờ trust-forwarded-for với giới hạn request
+    private final RateLimitProperties rateLimitProperties;
 
     @Override
     @Transactional
@@ -103,7 +106,7 @@ public class AuditLogServiceImpl implements AuditLogService {
                 .targetType(targetType)
                 .targetId(targetId)
                 .detail(cut(detail, 500))
-                .ipAddress(request == null ? null : cut(ClientIp.of(request), 45))
+                .ipAddress(request == null ? null : cut(ClientIp.of(request, rateLimitProperties.trustForwardedFor()), 45))
                 .userAgent(request == null ? null : cut(request.getHeader("User-Agent"), 255))
                 .build());
     }

@@ -95,6 +95,7 @@ public enum ErrorCode {
     ADMIN_CANNOT_MODIFY_SELF(9000, "Không thể tự khóa tài khoản của chính mình", HttpStatus.BAD_REQUEST),
     ADMIN_COURSE_NOT_PENDING(9002, "Khóa học không ở trạng thái chờ duyệt", HttpStatus.CONFLICT),
     ADMIN_CATEGORY_IN_USE(9003, "Danh mục đang có khóa học hoặc bài viết, không thể xóa", HttpStatus.CONFLICT),
+    ANOMALY_AI_UNAVAILABLE(9004, "AI tạm thời không phân tích được nhật ký, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
 
     NOTIFICATION_NOT_FOUND(9500, "Không tìm thấy thông báo", HttpStatus.NOT_FOUND),
 

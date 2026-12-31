@@ -5,9 +5,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.elearning.backend_elearing.audit.anomaly.AnomalyAnalysisRequest;
+import vn.elearning.backend_elearing.audit.anomaly.AnomalyAnalysisResponse;
+import vn.elearning.backend_elearing.audit.anomaly.AnomalyAnalysisService;
 import vn.elearning.backend_elearing.audit.dto.AuditLogQuery;
 import vn.elearning.backend_elearing.audit.dto.AuditLogResponse;
 import vn.elearning.backend_elearing.audit.enums.AuditAction;
@@ -28,6 +33,7 @@ import java.time.LocalDate;
 public class AdminAuditLogController {
 
     private final AuditLogService auditLogService;
+    private final AnomalyAnalysisService anomalyAnalysisService;
 
     @GetMapping
     @Operation(summary = "Nhật ký hoạt động, lọc theo người thực hiện, hành động, đối tượng, email, khoảng ngày; mới nhất trước")
@@ -44,5 +50,12 @@ public class AdminAuditLogController {
     ) {
         AuditLogQuery query = new AuditLogQuery(actorId, action, targetType, targetId, keyword, from, to);
         return ApiResponse.success("Lấy nhật ký hoạt động thành công", auditLogService.getLogs(query, page, size));
+    }
+
+    @PostMapping("/anomaly-analysis")
+    @Operation(summary = "Phân tích hành vi bất thường bằng AI trong khoảng ngày (tối đa 90 ngày), kèm dòng nhật ký làm bằng chứng")
+    public ApiResponse<AnomalyAnalysisResponse> analyzeAnomalies(@RequestBody AnomalyAnalysisRequest request) {
+        return ApiResponse.success("Phân tích nhật ký thành công",
+                anomalyAnalysisService.analyze(request.from(), request.to()));
     }
 }

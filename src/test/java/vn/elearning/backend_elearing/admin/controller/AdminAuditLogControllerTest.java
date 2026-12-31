@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import vn.elearning.backend_elearing.audit.anomaly.*;
 import vn.elearning.backend_elearing.audit.dto.AuditLogQuery;
 import vn.elearning.backend_elearing.audit.dto.AuditLogResponse;
 import vn.elearning.backend_elearing.audit.enums.AuditAction;
@@ -13,6 +14,8 @@ import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
 import vn.elearning.backend_elearing.comon.exception.GlobalExceptionHandler;
+
+import org.springframework.http.MediaType;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,6 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -34,12 +38,14 @@ class AdminAuditLogControllerTest {
     private static final AuditLogQuery NO_FILTER = new AuditLogQuery(null, null, null, null, null, null, null);
 
     private AuditLogService service;
+    private AnomalyAnalysisService anomalyService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         service = mock(AuditLogService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new AdminAuditLogController(service))
+        anomalyService = mock(AnomalyAnalysisService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new AdminAuditLogController(service, anomalyService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -72,6 +78,45 @@ class AdminAuditLogControllerTest {
 
         verify(service).getLogs(new AuditLogQuery(7L, AuditAction.LOGIN_FAILED, AuditTargetType.USER, 7L, "s@x",
                 LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 16)), 2, 50);
+    }
+
+    @Test
+    void analyzeAnomalies_returnsFindings() throws Exception {
+        LocalDate from = LocalDate.of(2026, 12, 25);
+        LocalDate to = LocalDate.of(2026, 12, 31);
+        Instant at = Instant.parse("2026-12-27T14:40:38Z");
+        when(anomalyService.analyze(from, to)).thenReturn(new AnomalyAnalysisResponse(from, to, 1284, 1, List.of(
+                new AnomalyAnalysisResponse.Finding(AnomalyType.CREDENTIAL_STUFFING, AnomalySeverity.MEDIUM, false, null,
+                        "198.51.100.23", at, at, 6, "Lý do", "Theo dõi thêm", List.of()))));
+
+        analyze("{\"from\":\"2026-12-25\",\"to\":\"2026-12-31\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.from").value("2026-12-25"))
+                .andExpect(jsonPath("$.data.totalEvents").value(1284))
+                .andExpect(jsonPath("$.data.findings[0].type").value("CREDENTIAL_STUFFING"))
+                .andExpect(jsonPath("$.data.findings[0].severity").value("MEDIUM"))
+                .andExpect(jsonPath("$.data.findings[0].ipAddress").value("198.51.100.23"));
+    }
+
+    @Test
+    void analyzeAnomalies_badDateIsBadRequest() throws Exception {
+        analyze("{\"from\":\"hôm qua\",\"to\":\"2026-12-31\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_REQUEST.getCode()));
+        verifyNoInteractions(anomalyService);
+    }
+
+    @Test
+    void analyzeAnomalies_aiDownIsServiceUnavailable() throws Exception {
+        when(anomalyService.analyze(any(), any())).thenThrow(new AppException(ErrorCode.ANOMALY_AI_UNAVAILABLE));
+
+        analyze("{\"from\":\"2026-12-25\",\"to\":\"2026-12-31\"}")
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(9004));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions analyze(String body) throws Exception {
+        return mockMvc.perform(post(BASE + "/anomaly-analysis").contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     @Test

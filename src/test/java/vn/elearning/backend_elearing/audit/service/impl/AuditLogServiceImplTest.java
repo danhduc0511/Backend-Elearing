@@ -25,6 +25,7 @@ import vn.elearning.backend_elearing.audit.repository.AuditLogRepository;
 import vn.elearning.backend_elearing.comon.dto.PageResponse;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
+import vn.elearning.backend_elearing.ratelimit.RateLimitProperties;
 import vn.elearning.backend_elearing.user.entity.User;
 import vn.elearning.backend_elearing.user.enums.UserRole;
 import vn.elearning.backend_elearing.user.repository.UserRepository;
@@ -55,7 +56,7 @@ class AuditLogServiceImplTest {
     void setUp() {
         auditLogRepository = mock(AuditLogRepository.class);
         userRepository = mock(UserRepository.class);
-        service = new AuditLogServiceImpl(auditLogRepository, userRepository);
+        service = serviceTrusting(false);
         request = new MockHttpServletRequest();
         request.setRemoteAddr("10.0.0.5");
         request.addHeader("User-Agent", "JUnit");
@@ -88,7 +89,18 @@ class AuditLogServiceImplTest {
     }
 
     @Test
-    void record_prefersFirstAddressOfForwardedFor() {
+    void record_ignoresForwardedForByDefault() {
+        // Client tự đặt được header này nên không được tin khi không có proxy
+        request.addHeader("X-Forwarded-For", "203.0.113.7");
+
+        service.record(ADMIN, AuditAction.LOGIN_SUCCESS, AuditTargetType.USER, 1L, null);
+
+        assertEquals("10.0.0.5", savedLog().getIpAddress());
+    }
+
+    @Test
+    void record_behindTrustedProxy_prefersFirstAddressOfForwardedFor() {
+        service = serviceTrusting(true);
         request.addHeader("X-Forwarded-For", " 203.0.113.7 , 10.0.0.1");
 
         service.record(ADMIN, AuditAction.LOGIN_SUCCESS, AuditTargetType.USER, 1L, null);
@@ -169,6 +181,11 @@ class AuditLogServiceImplTest {
         assertEquals(2, result.page());
         assertEquals(9L, result.content().get(0).id());
         assertEquals(AuditAction.LOGIN_SUCCESS, result.content().get(0).action());
+    }
+
+    private AuditLogServiceImpl serviceTrusting(boolean trustForwardedFor) {
+        return new AuditLogServiceImpl(auditLogRepository, userRepository,
+                new RateLimitProperties(true, trustForwardedFor, null));
     }
 
     private static AuditLogQuery query(LocalDate from, LocalDate to) {
