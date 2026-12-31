@@ -49,8 +49,11 @@ public class CourseAssistantServiceImpl implements CourseAssistantService {
     static final int MAX_CARDS = 3;
     static final int MAX_ATTEMPTS = 3;
     static final double RETRY_TEMPERATURE = 0.7;
+    // Nhãn dòng tên khóa trong lịch sử; prompt course-assistant-system.st nhắc đúng nhãn này
+    static final String SHOWN_COURSES_LABEL = "Khóa đã hiện thẻ";
     private static final Pattern LEAKED_FIELDS =
-            Pattern.compile("\\n\\s*(\\*\\*)?\"?(quickReplies|picks|Gợi ý trả lời nhanh)", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("\\n\\s*(\\*\\*)?\"?(quickReplies|picks|Gợi ý trả lời nhanh|" + SHOWN_COURSES_LABEL + ")",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern REPLY_LABEL =
             Pattern.compile("(?is)\"?reply\"?\\s*:\\s*\"?(.*?)\"?,?");
     private static final BeanOutputConverter<CourseAssistantAnswer> ANSWER_CONVERTER =
@@ -226,8 +229,21 @@ public class CourseAssistantServiceImpl implements CourseAssistantService {
     private static Message toMessage(CourseAssistantChatRequest.ChatTurn turn) {
         return switch (turn.role()) {
             case USER -> new UserMessage(turn.content());
-            case ASSISTANT -> new AssistantMessage(turn.content());
+            case ASSISTANT -> new AssistantMessage(turn.content() + shownCourses(turn.courseTitles()));
         };
+    }
+
+    // Lời đáp cũ không nêu tên khóa trên thẻ: nối thêm để AI hiểu "khóa thứ hai", "khóa đó"
+    private static String shownCourses(List<String> titles) {
+        if (titles == null || titles.isEmpty()) {
+            return "";
+        }
+        StringBuilder line = new StringBuilder("\n").append(SHOWN_COURSES_LABEL).append(':');
+        for (int i = 0; i < titles.size(); i++) {
+            line.append(i == 0 ? " " : "; ").append(i + 1).append(". ")
+                    .append(titles.get(i).strip().replaceAll("\\s+", " "));
+        }
+        return line.toString();
     }
 
     static List<String> cleanQuickReplies(List<String> quickReplies) {

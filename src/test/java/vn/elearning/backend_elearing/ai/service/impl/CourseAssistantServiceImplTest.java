@@ -118,15 +118,41 @@ class CourseAssistantServiceImplTest {
         String question = "Khóa <b>Java</b> {x} giá < 500k?";
 
         service.chat(USER_ID, request(question, List.of(
-                new ChatTurn(ChatRole.USER, "Chào"),
-                new ChatTurn(ChatRole.ASSISTANT, "Bạn muốn học gì?"))));
+                new ChatTurn(ChatRole.USER, "Chào", null),
+                new ChatTurn(ChatRole.ASSISTANT, "Bạn muốn học gì?", null))));
 
         List<Message> sent = sentPrompt().getInstructions();
         assertEquals(List.of(MessageType.SYSTEM, MessageType.USER, MessageType.ASSISTANT, MessageType.USER),
                 sent.stream().map(Message::getMessageType).toList());
         assertTrue(sent.getFirst().getText().contains("trợ lý tìm khóa học"));
+        assertEquals("Bạn muốn học gì?", sent.get(2).getText());
         // Câu hỏi gửi nguyên văn: không qua template, không nối lời dặn định dạng
         assertEquals(question, sent.getLast().getText());
+    }
+
+    @Test
+    void chat_appendsShownCourseTitlesToAssistantTurnsOnly() {
+        reply("{\"reply\": \"Ok\", \"quickReplies\": [], \"picks\": []}");
+
+        service.chat(USER_ID, request("Khóa thứ hai có khó không?", List.of(
+                new ChatTurn(ChatRole.USER, "Mình muốn học Java", List.of("Bỏ qua")),
+                new ChatTurn(ChatRole.ASSISTANT, "Hai khóa này hợp với bạn.",
+                        List.of("Java cơ bản", " List<String>\n {x}  nâng cao ")),
+                new ChatTurn(ChatRole.ASSISTANT, "Bạn cần gì thêm?", List.of()))));
+
+        List<Message> sent = sentPrompt().getInstructions();
+        assertEquals("Mình muốn học Java", sent.get(1).getText());
+        assertEquals("Hai khóa này hợp với bạn.\nKhóa đã hiện thẻ: 1. Java cơ bản; 2. List<String> {x} nâng cao",
+                sent.get(2).getText());
+        assertEquals("Bạn cần gì thêm?", sent.get(3).getText());
+    }
+
+    @Test
+    void systemPrompt_mentionsShownCoursesLabel() throws Exception {
+        String prompt = new ClassPathResource("prompts/course-assistant-system.st")
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        assertTrue(prompt.contains(CourseAssistantServiceImpl.SHOWN_COURSES_LABEL));
     }
 
     @Test
@@ -196,6 +222,8 @@ class CourseAssistantServiceImplTest {
                 "Bạn thử khóa Python nhé.\n\nquickReplies: [\"Đăng ký\"]"));
         assertEquals("Không có khóa SQL mới.", CourseAssistantServiceImpl.stripLeakedFields(
                 "Không có khóa SQL mới.\n\n**Gợi ý trả lời nhanh:**\n- \"Xem khóa trả phí\""));
+        assertEquals("Khóa này hợp người mới.", CourseAssistantServiceImpl.stripLeakedFields(
+                "Khóa này hợp người mới.\nKhóa đã hiện thẻ: 1. Java cơ bản"));
         assertEquals("Chào bạn", CourseAssistantServiceImpl.stripLeakedFields("  Chào bạn  "));
         assertEquals("Đây là khóa Python miễn phí.", CourseAssistantServiceImpl.stripLeakedFields(
                 "reply: \"Đây là khóa Python miễn phí.\""));

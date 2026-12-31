@@ -26,7 +26,12 @@ public record CourseAssistantChatRequest(
 
             @NotBlank(message = "Nội dung lượt chat không được để trống")
             @Size(max = 2000, message = "Nội dung lượt chat tối đa 2000 ký tự")
-            String content
+            String content,
+
+            // Tên các khóa đã hiện thẻ ở lượt ASSISTANT, đúng thứ tự trên màn hình; không bắt buộc
+            @Size(max = 3, message = "Mỗi lượt tối đa 3 tên khóa học")
+            List<@NotBlank(message = "Tên khóa học không được để trống")
+                 @Size(max = 255, message = "Tên khóa học tối đa 255 ký tự") String> courseTitles
     ) {
     }
 

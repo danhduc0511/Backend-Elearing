@@ -76,7 +76,8 @@ class CourseAssistantControllerTest {
 
         mockMvc.perform(post(BASE + "/chat").contentType(MediaType.APPLICATION_JSON).content("""
                         {"message": "Mình muốn học Java",
-                         "history": [{"role": "ASSISTANT", "content": "Bạn muốn học gì?"}]}
+                         "history": [{"role": "ASSISTANT", "content": "Hai khóa này nhé",
+                                      "courseTitles": ["Java cơ bản", "Spring Boot"]}]}
                         """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.reply").value("Bạn thử khóa này nhé"))
@@ -86,7 +87,8 @@ class CourseAssistantControllerTest {
                 .andExpect(jsonPath("$.data.courses[0].reason").value("Hợp người mới"));
 
         verify(service).chat(eq(42L), eq(new CourseAssistantChatRequest("Mình muốn học Java", List.of(
-                new CourseAssistantChatRequest.ChatTurn(CourseAssistantChatRequest.ChatRole.ASSISTANT, "Bạn muốn học gì?")))));
+                new CourseAssistantChatRequest.ChatTurn(CourseAssistantChatRequest.ChatRole.ASSISTANT,
+                        "Hai khóa này nhé", List.of("Java cơ bản", "Spring Boot"))))));
     }
 
     static Stream<String> invalidBodies() {
@@ -98,7 +100,16 @@ class CourseAssistantControllerTest {
                 "{\"message\": \"Java\", \"history\": [" + String.join(",", java.util.Collections.nCopies(11, turn)) + "]}",
                 "{\"message\": \"Java\", \"history\": [{\"content\": \"thiếu vai trò\"}]}",
                 "{\"message\": \"Java\", \"history\": [{\"role\": \"USER\", \"content\": \"\"}]}",
-                "{\"message\": \"Java\", \"history\": [null]}");
+                "{\"message\": \"Java\", \"history\": [null]}",
+                withCourseTitles("\"a\",\"b\",\"c\",\"d\""),
+                withCourseTitles("\" \""),
+                withCourseTitles("null"),
+                withCourseTitles("\"" + "a".repeat(256) + "\""));
+    }
+
+    private static String withCourseTitles(String titles) {
+        return "{\"message\": \"Java\", \"history\": [{\"role\": \"ASSISTANT\", \"content\": \"a\", \"courseTitles\": ["
+                + titles + "]}]}";
     }
 
     @ParameterizedTest
