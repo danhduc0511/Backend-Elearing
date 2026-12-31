@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,8 @@ import vn.elearning.backend_elearing.comon.dto.PageResponse;
 @Tag(name = "Article", description = "Blog kiến thức")
 @SecurityRequirement(name = "bearerAuth")
 public class ArticleController {
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final ArticleService articleService;
 
     @PostMapping
@@ -90,7 +93,7 @@ public class ArticleController {
             @RequestParam(required = false) ArticleStatus status,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "1") @Min(1) int page,
-            @RequestParam(defaultValue = "10") @Positive int size) {
+            @RequestParam(defaultValue = "10") @Positive @Max(MAX_PAGE_SIZE) int size) {
         return ApiResponse.success("Lấy danh sách bài viết của tôi thành công",
                 articleService.getMyArticles(getUserId(jwt), status, keyword, page, size));
     }
@@ -110,7 +113,7 @@ public class ArticleController {
             @RequestParam(required = false) ArticleType type,
             @RequestParam(required = false) String tag,
             @RequestParam(defaultValue = "1") @Min(1) int page,
-            @RequestParam(defaultValue = "10") @Positive int size) {
+            @RequestParam(defaultValue = "10") @Positive @Max(MAX_PAGE_SIZE) int size) {
         return ApiResponse.success("Lấy danh sách bài viết thành công",
                 articleService.getPublishedArticles(keyword, categoryId, type, tag, page, size));
     }

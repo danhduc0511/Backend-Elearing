@@ -147,6 +147,20 @@ class ArticleControllerTest {
     }
 
     @Test
+    void acceptsMaxPageSize() throws Exception {
+        mockMvc.perform(get("/api/v1/articles").param("size", "100")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/articles/me").param("size", "100")).andExpect(status().isOk());
+    }
+
+    @Test
+    void rejectsPageSizeOverMax() throws Exception {
+        mockMvc.perform(get("/api/v1/articles").param("size", "101")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/articles/me").param("size", "101")).andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void mapsMissingArticleToNotFound() throws Exception {
         when(service.getArticle(100L, 5L)).thenThrow(new AppException(ErrorCode.ARTICLE_NOT_FOUND));
 
