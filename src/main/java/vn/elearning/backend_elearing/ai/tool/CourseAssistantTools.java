@@ -7,6 +7,7 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import vn.elearning.backend_elearing.ai.dto.response.CourseAssistantAnswer;
+import vn.elearning.backend_elearing.ai.service.CourseHybridSearch;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.entity.Enrollment;
 import vn.elearning.backend_elearing.course.enums.CategoryType;
@@ -38,6 +39,7 @@ public class CourseAssistantTools {
     static final int MAX_LIST_ITEMS = 5;
     static final int MAX_LIST_ITEM_LENGTH = 100;
 
+    private final CourseHybridSearch courseHybridSearch;
     private final CourseRepository courseRepository;
     private final CategoryRepository categoryRepository;
     private final EnrollmentRepository enrollmentRepository;
@@ -58,12 +60,12 @@ public class CourseAssistantTools {
                                  EnrollmentStatus status) {
     }
 
-    @Tool(description = "Tìm khóa học đã xuất bản. courses: khóa học viên chưa đăng ký, tối đa 10, khớp tên trước rồi đến mới nhất. "
+    @Tool(description = "Tìm khóa học đã xuất bản. courses: khóa học viên chưa đăng ký, tối đa 10, gồm khóa trùng từ khóa và khóa gần nghĩa, phù hợp hơn đứng trước. "
             + "whatYouWillLearn: học xong làm được gì; prerequisites: cần biết gì trước; rỗng là giảng viên chưa khai. "
             + "alreadyEnrolled: tên khóa khớp cùng điều kiện mà học viên đã đăng ký. "
             + "Mọi tham số đều không bắt buộc; bỏ trống để không lọc theo tham số đó.")
     public SearchResult searchCourses(
-            @ToolParam(required = false, description = "Từ khóa ngắn, 1-2 từ chính (vd: python, sql, spring), tìm trong tên, mô tả, kết quả đạt được và danh mục; khớp khi có một từ trùng") String keyword,
+            @ToolParam(required = false, description = "Tên công nghệ (vd: python, sql, spring) hoặc cụm ngắn nêu điều học viên muốn làm (vd: web bán hàng); tìm theo cả từ trùng lẫn ý nghĩa") String keyword,
             @ToolParam(required = false, description = "Id danh mục lấy từ listCategories") Long categoryId,
             @ToolParam(required = false, description = "Cấp độ: BEGINNER, INTERMEDIATE hoặc ADVANCED") CourseLevel level,
             @ToolParam(required = false, description = "Giá tối đa (VND)") BigDecimal maxPrice,
@@ -71,9 +73,10 @@ public class CourseAssistantTools {
             ToolContext toolContext) {
         BigDecimal priceCap = Boolean.TRUE.equals(freeOnly) ? BigDecimal.ZERO : maxPrice;
         Long userId = userId(toolContext);
-        var spec = CourseSearchSpecs.publishedMatching(keyword, categoryId, level, priceCap, userId);
-        List<CourseHit> hits = courseRepository.findAll(spec, PageRequest.of(0, MAX_RESULTS))
+        List<CourseHit> hits = courseHybridSearch
+                .search(keyword, categoryId, level, priceCap, userId, MAX_RESULTS)
                 .stream().map(CourseAssistantTools::toHit).toList();
+        // Chỉ theo từ khóa: khớp gần nghĩa dễ làm trợ lý nói nhầm học viên đã đăng ký đúng khóa đang hỏi
         var enrolledSpec = CourseSearchSpecs.publishedMatchingEnrolledBy(keyword, categoryId, level, priceCap, userId);
         List<String> alreadyEnrolled = courseRepository
                 .findAll(enrolledSpec, PageRequest.of(0, MAX_ALREADY_ENROLLED))

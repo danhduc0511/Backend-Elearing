@@ -45,6 +45,14 @@ public interface CourseRepository extends JpaRepository<Course,Long>, JpaSpecifi
     @Query("SELECT c FROM Course c WHERE c.id = :id")
     Optional<Course> findForUpdateById(@Param("id") Long id);
 
+    // Mọi khóa đã xuất bản kèm danh mục, để tính vector cho trợ lý AI
+    @Query("""
+            SELECT c FROM Course c JOIN FETCH c.category
+            WHERE c.courseStaus = vn.elearning.backend_elearing.course.enums.CourseStaus.PUBLISHED
+            ORDER BY c.id
+            """)
+    List<Course> findPublishedWithCategory();
+
     long countByCategory_Id(Long categoryId);
 
     // Đếm số khóa học theo từng danh mục: mỗi phần tử là [categoryId, count]

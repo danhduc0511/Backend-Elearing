@@ -20,6 +20,7 @@ import vn.elearning.backend_elearing.ai.dto.request.CourseAssistantChatRequest.C
 import vn.elearning.backend_elearing.ai.dto.request.CourseAssistantChatRequest.ChatTurn;
 import vn.elearning.backend_elearing.ai.dto.response.CourseAssistantChatResponse;
 import vn.elearning.backend_elearing.ai.dto.response.CourseAssistantStarterResponse;
+import vn.elearning.backend_elearing.ai.service.CourseHybridSearch;
 import vn.elearning.backend_elearing.ai.tool.CourseAssistantTools;
 import vn.elearning.backend_elearing.comon.exception.AppException;
 import vn.elearning.backend_elearing.comon.exception.ErrorCode;
@@ -59,7 +60,7 @@ class CourseAssistantServiceImplTest {
         when(chatModel.getOptions()).thenReturn(OpenAiChatOptions.builder().build());
         courseRepository = mock(CourseRepository.class);
         enrollmentRepository = mock(EnrollmentRepository.class);
-        CourseAssistantTools tools = new CourseAssistantTools(courseRepository, mock(CategoryRepository.class),
+        CourseAssistantTools tools = new CourseAssistantTools(mock(CourseHybridSearch.class), courseRepository, mock(CategoryRepository.class),
                 enrollmentRepository);
         ChatClient chatClient = config.chatClient(ChatClient.builder(chatModel),
                 new ClassPathResource("prompts/default-system.st"), config.templateRenderer());

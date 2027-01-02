@@ -2,11 +2,11 @@ package vn.elearning.backend_elearing.ai.tool;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import vn.elearning.backend_elearing.ai.service.CourseHybridSearch;
 import vn.elearning.backend_elearing.course.entity.Category;
 import vn.elearning.backend_elearing.course.entity.Course;
 import vn.elearning.backend_elearing.course.entity.Enrollment;
@@ -24,6 +24,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
@@ -33,6 +34,7 @@ class CourseAssistantToolsTest {
     private static final Long USER_ID = 7L;
     private static final ToolContext CONTEXT = new ToolContext(Map.of(CourseAssistantTools.USER_ID, USER_ID));
 
+    private CourseHybridSearch courseHybridSearch;
     private CourseRepository courseRepository;
     private CategoryRepository categoryRepository;
     private EnrollmentRepository enrollmentRepository;
@@ -40,14 +42,14 @@ class CourseAssistantToolsTest {
 
     @BeforeEach
     void setUp() {
+        courseHybridSearch = mock(CourseHybridSearch.class);
         courseRepository = mock(CourseRepository.class);
         categoryRepository = mock(CategoryRepository.class);
         enrollmentRepository = mock(EnrollmentRepository.class);
-        tools = new CourseAssistantTools(courseRepository, categoryRepository, enrollmentRepository);
+        tools = new CourseAssistantTools(courseHybridSearch, courseRepository, categoryRepository, enrollmentRepository);
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void searchCourses_mapsHitsAndLimitsToTen() {
         Course course = course(1L, "Java cơ bản", "x".repeat(300));
         stubSearch(List.of(course), List.of());
@@ -63,12 +65,9 @@ class CourseAssistantToolsTest {
         // Mô tả cắt còn 200 ký tự + dấu "…"
         assertEquals(CourseAssistantTools.MAX_DESCRIPTION + 1, hit.description().length());
 
-        ArgumentCaptor<Pageable> page = ArgumentCaptor.forClass(Pageable.class);
-        verify(courseRepository, times(2)).findAll(any(Specification.class), page.capture());
-        Pageable suggestions = page.getAllValues().getFirst();
-        assertEquals(CourseAssistantTools.MAX_RESULTS, suggestions.getPageSize());
-        // Thứ tự nằm trong Specification; Pageable có sort sẽ ghi đè
-        assertTrue(suggestions.getSort().isUnsorted());
+        // "Chỉ miễn phí" nghĩa là giá tối đa bằng 0
+        verify(courseHybridSearch).search("java", null, CourseLevel.BEGINNER, BigDecimal.ZERO, USER_ID,
+                CourseAssistantTools.MAX_RESULTS);
     }
 
     @Test
@@ -108,19 +107,16 @@ class CourseAssistantToolsTest {
         assertTrue(found.isEmpty());
     }
 
-    // Lượt đề xuất lấy trang MAX_RESULTS, lượt khóa đã đăng ký lấy trang MAX_ALREADY_ENROLLED
+    // Khóa đề xuất lấy từ tìm kiếm kết hợp, khóa đã đăng ký chỉ tìm theo từ khóa
     @SuppressWarnings("unchecked")
     private void stubSearch(List<Course> suggestions, List<Course> enrolled) {
-        when(courseRepository.findAll(any(Specification.class),
-                argThat((Pageable p) -> p != null && p.getPageSize() == CourseAssistantTools.MAX_RESULTS)))
-                .thenReturn(new PageImpl<>(suggestions));
+        when(courseHybridSearch.search(any(), any(), any(), any(), any(), anyInt())).thenReturn(suggestions);
         when(courseRepository.findAll(any(Specification.class),
                 argThat((Pageable p) -> p != null && p.getPageSize() == CourseAssistantTools.MAX_ALREADY_ENROLLED)))
                 .thenReturn(new PageImpl<>(enrolled));
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void searchCourses_recordsHitsIntoFoundCoursesOfContext() {
         stubSearch(List.of(course(1L, "Java cơ bản", null)), List.of());
         List<CourseAssistantTools.CourseHit> found = new java.util.ArrayList<>();
@@ -136,7 +132,7 @@ class CourseAssistantToolsTest {
     void searchCourses_withoutUserIdInContext_fails() {
         assertThrows(IllegalStateException.class,
                 () -> tools.searchCourses(null, null, null, null, null, new ToolContext(Map.of())));
-        verifyNoInteractions(courseRepository);
+        verifyNoInteractions(courseHybridSearch, courseRepository);
     }
 
     @Test

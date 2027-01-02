@@ -24,6 +24,17 @@ code-runner:
     JAVASCRIPT: { piston: javascript, version: "20.11.1", file: main.js,   name: "JavaScript (Node 20)" }
     SQL:        { piston: sqlite3,    version: "3.36.0",  file: main.sql,  name: "SQL (SQLite 3)" }
 
+# Trợ lý AI tìm khóa theo ý nghĩa. Không khai báo EMBEDDING_API_KEY thì chỉ tìm theo từ khóa
+course-embedding:
+  api-key: ${EMBEDDING_API_KEY:}
+  base-url: ${EMBEDDING_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+  model: ${EMBEDDING_MODEL:gemini-embedding-2}
+  query-timeout: 2s
+  sync-timeout: 30s
+  sync-interval: 5m
+  # Khóa giống câu hỏi dưới mức này thì bỏ (0-1). Đo với gemini-embedding-2: câu không liên quan cao nhất 0.668; đổi model phải đo lại
+  min-similarity: 0.67
+
 # Thanh toán chuyển khoản qua SePay (package payments); khóa và tài khoản đọc từ .env
 sepay:
   api-key: ${SEPAY_API_KEY:}

@@ -1,6 +1,7 @@
 services:
   database:
-    image: postgres:17
+    # PostgreSQL 17 + pgvector (trợ lý AI tìm khóa theo nghĩa). Giữ bản trixie: khác bản Debian có thể hỏng index chữ
+    image: pgvector/pgvector:1.0.0-pg17-trixie
     container_name: elearning
     ports:
       - "5432:5432"

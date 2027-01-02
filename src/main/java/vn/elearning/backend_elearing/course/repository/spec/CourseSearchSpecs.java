@@ -3,9 +3,11 @@ package vn.elearning.backend_elearing.course.repository.spec;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 import vn.elearning.backend_elearing.course.entity.Course;
+import vn.elearning.backend_elearing.course.entity.CourseEmbedding;
 import vn.elearning.backend_elearing.course.entity.Enrollment;
 import vn.elearning.backend_elearing.course.enums.CourseLevel;
 import vn.elearning.backend_elearing.course.enums.CourseStaus;
@@ -30,6 +32,14 @@ public final class CourseSearchSpecs {
         return matching(keyword, categoryId, level, maxPrice, notEnrolledBy(excludeEnrolledOf));
     }
 
+    // Cùng bộ lọc nhưng so theo ý nghĩa thay cho từ khóa; khóa giống nhất đứng trước, chưa có vector thì không ra
+    public static Specification<Course> publishedSimilarTo(float[] vector, double minSimilarity, Long categoryId,
+                                                           CourseLevel level, BigDecimal maxPrice,
+                                                           Long excludeEnrolledOf) {
+        return allOf(published(), categoryEquals(categoryId), levelEquals(level), priceAtMost(maxPrice),
+                notEnrolledBy(excludeEnrolledOf), similarTo(vector, minSimilarity));
+    }
+
     // Cùng bộ lọc nhưng chỉ lấy khóa học viên đã đăng ký: để trợ lý nói "bạn đã đăng ký" thay vì "không có"
     public static Specification<Course> publishedMatchingEnrolledBy(String keyword, Long categoryId, CourseLevel level,
                                                                     BigDecimal maxPrice, Long userId) {
@@ -39,11 +49,26 @@ public final class CourseSearchSpecs {
 
     private static Specification<Course> matching(String keyword, Long categoryId, CourseLevel level,
                                                   BigDecimal maxPrice, Specification<Course> enrollment) {
-        return Specification.allOf(Stream.of(
-                        published(), keywordLike(keyword), categoryEquals(categoryId),
-                        levelEquals(level), priceAtMost(maxPrice), enrollment, titleMatchesFirst(keyword))
-                .filter(Objects::nonNull)
-                .toList());
+        return allOf(published(), keywordLike(keyword), categoryEquals(categoryId),
+                levelEquals(level), priceAtMost(maxPrice), enrollment, titleMatchesFirst(keyword));
+    }
+
+    @SafeVarargs
+    private static Specification<Course> allOf(Specification<Course>... specs) {
+        return Specification.allOf(Stream.of(specs).filter(Objects::nonNull).toList());
+    }
+
+    // Khoảng cách cosine = 1 - độ giống nhau. Cũng đặt thứ tự nên Pageable phải không có sort
+    private static Specification<Course> similarTo(float[] vector, double minSimilarity) {
+        return (root, query, cb) -> {
+            Root<CourseEmbedding> e = query.from(CourseEmbedding.class);
+            // Gửi vector dạng chữ "[0.1, 0.2]" rồi ép kiểu: Criteria không nhận float[] làm tham số của cosine_distance
+            Expression<Double> distance = cb.function("sql", Double.class,
+                    cb.literal("(? <=> cast(? as vector))"), e.get("embedding"), cb.literal(Arrays.toString(vector)));
+            query.orderBy(cb.asc(distance), cb.desc(root.get("id")));
+            return cb.and(cb.equal(e.get("courseId"), root.get("id")),
+                    cb.lessThanOrEqualTo(distance, 1 - minSimilarity));
+        };
     }
 
     private static Specification<Course> published() {
